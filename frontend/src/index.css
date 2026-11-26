@@ -1,0 +1,132 @@
+/* Simple, modern, responsive styles for the demo UI. */
+:root {
+  --primary: #4f46e5;
+  --primary-hover: #4338ca;
+  --bg: #f5f6fa;
+  --card: #ffffff;
+  --text: #0f172a;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --ok: #16a34a;
+  --warn: #d97706;
+  --err: #dc2626;
+  --radius: 8px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+a { color: var(--primary); text-decoration: none; }
+button { font: inherit; cursor: pointer; }
+
+/* layout */
+.container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+.navbar {
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.navbar .brand { font-weight: 600; font-size: 16px; }
+.navbar .spacer { flex: 1; }
+.navbar nav { display: flex; gap: 12px; flex-wrap: wrap; }
+.navbar a { color: var(--text); }
+.navbar a.active { color: var(--primary); font-weight: 600; }
+.user-chip { color: var(--muted); font-size: 13px; }
+
+/* cards */
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+.card h2 { margin-bottom: 12px; font-size: 18px; }
+
+/* forms */
+.form { display: flex; flex-direction: column; gap: 14px; max-width: 360px; }
+.form.wide { max-width: 520px; }
+.field label { display: block; font-size: 13px; margin-bottom: 4px; font-weight: 500; }
+.field input, .field select {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+}
+.field input:focus { outline: none; border-color: var(--primary); }
+
+/* buttons */
+.btn {
+  background: var(--primary);
+  color: #fff;
+  border: none;
+  padding: 9px 16px;
+  border-radius: var(--radius);
+  font-weight: 500;
+}
+.btn:hover { background: var(--primary-hover); }
+.btn:disabled { opacity: .55; cursor: not-allowed; }
+.btn.ghost { background: transparent; color: var(--text); border: 1px solid var(--border); }
+.btn.ghost:hover { background: var(--bg); }
+.btn.danger { background: var(--err); }
+
+/* auth screen */
+.auth-wrap {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1e1b4b, #4f46e5);
+  padding: 16px;
+}
+.auth-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 28px;
+  width: 100%;
+  max-width: 360px;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .25);
+}
+.auth-card h1 { font-size: 20px; margin-bottom: 4px; }
+.auth-card p.sub { color: var(--muted); margin-bottom: 20px; font-size: 13px; }
+.auth-switch { margin-top: 16px; font-size: 13px; text-align: center; }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+tbody tr:hover { background: #f8fafc; }
+.table-wrap { overflow-x: auto; }
+
+/* status badges */
+.badge {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.UPLOADED { background: #e0e7ff; color: #3730a3; }
+.badge.PROCESSED { background: #fef3c7; color: var(--warn); }
+.badge.SENT_TO_SFTP { background: #dbeafe; color: #1d4ed8; }
+.badge.COMPLETED { background: #dcfce7; color: var(--ok); }
+.badge.FAILED { background: #fee2e2; color: var(--err); }
+
+/* misc */
+.error { color: var(--err); font-size: 13px; margin-top: 8px; }
+.hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.muted { color: var(--muted); }
+.row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.kv { display: grid; grid-template-columns: 150px 1fr; gap: 6px 12px; }
+.kv dt { color: var(--muted); }
+.empty { text-align: center; color: var(--muted); padding: 32px; }
+.spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--primary); border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

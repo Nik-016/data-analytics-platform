@@ -1,0 +1,9 @@
+region,product,category,quantity,unit_price,total_amount,sale_date,customer
+North,Laptop,Electronics,2,999.99,1999.98,2026-01-15,Alice
+South,Desk,Furniture,1,250.00,250.00,2026-01-16,Bob
+East,Mouse,Electronics,10,25.50,255.00,2026-01-17,Carol
+West,Chair,Furniture,4,120.00,480.00,2026-01-18,Dave
+North,Monitor,Electronics,3,300.00,900.00,2026-01-19,Alice
+South,Book,Books,5,15.00,75.00,2026-01-20,Eve
+East,Keyboard,Electronics,7,45.00,315.00,2026-01-21,Frank
+West,Lamp,Furniture,3,35.00,105.00,2026-01-22,Grace

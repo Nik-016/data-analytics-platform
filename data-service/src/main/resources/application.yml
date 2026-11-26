@@ -1,0 +1,52 @@
+# data-service configuration.
+# Connects to data_db, stores jobs + records, writes Excel to ./storage,
+# transfers it to the SFTP container. Reads the caller identity from the
+# X-User-* headers the api-gateway sets.
+server:
+  port: 8082
+  servlet:
+    context-path: /
+
+spring:
+  application:
+    name: data-service
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5433}/${DATA_DB:data_db}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+    show-sql: false
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+  instance:
+    prefer-ip-address: true
+
+sftp:
+  host: ${SFTP_HOST:localhost}
+  port: ${SFTP_PORT:2222}
+  user: ${SFTP_USER:demo}
+  password: ${SFTP_PASSWORD}
+  upload-dir: ${SFTP_UPLOAD_DIR:upload}
+  archive-dir: ${SFTP_ARCHIVE_DIR:archive}
+
+storage:
+  local-dir: ${LOCAL_STORAGE_DIR:storage}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

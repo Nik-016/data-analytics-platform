@@ -1,0 +1,46 @@
+# api-gateway configuration.
+# Routes /api/auth/** and /api/data/** to services by Eureka name (lb://),
+# validates JWTs centrally, enables CORS for the Vite dev server.
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      # Route every path prefix to a service discovered via Eureka.
+      routes:
+        - id: auth-service
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/auth/**
+        - id: data-service
+          uri: lb://data-service
+          predicates:
+            - Path=/api/data/**
+      # CORS: let the React app (http://localhost:5173) call the gateway.
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowed-origins: "http://localhost:5173"
+            allowed-methods: "*"
+            allowed-headers: "*"
+            allow-credentials: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+  instance:
+    prefer-ip-address: true
+
+jwt:
+  secret: ${JWT_SECRET}
+  issuer: ${JWT_ISSUER:data-automation-platform}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

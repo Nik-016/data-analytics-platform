@@ -1,0 +1,34 @@
+# analytics-consumer-service configuration.
+# Polls the SFTP upload dir, downloads new .xlsx files, computes a summary,
+# and calls data-service (by Eureka name) to update the job status.
+server:
+  port: 8083
+
+spring:
+  application:
+    name: analytics-consumer-service
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka
+  instance:
+    prefer-ip-address: true
+
+sftp:
+  host: ${SFTP_HOST:localhost}
+  port: ${SFTP_PORT:2222}
+  user: ${SFTP_USER:demo}
+  password: ${SFTP_PASSWORD}
+  upload-dir: ${SFTP_UPLOAD_DIR:upload}
+  archive-dir: ${SFTP_ARCHIVE_DIR:archive}
+
+analytics:
+  poll-interval-ms: ${ANALYTICS_POLL_INTERVAL_MS:30000}
+  data-service-name: data-service
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info

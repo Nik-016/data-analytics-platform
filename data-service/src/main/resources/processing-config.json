@@ -1,0 +1,16 @@
+{
+  "default": {
+    "description": "Sales CSV config: which source columns to keep, rename, and validate.",
+    "columns": [
+      {"source": "region",       "target": "region",      "type": "string",  "required": true},
+      {"source": "product",      "target": "product",     "type": "string",  "required": true},
+      {"source": "category",     "target": "category",    "type": "string",  "required": false},
+      {"source": "quantity",     "target": "quantity",    "type": "integer", "required": true},
+      {"source": "unit_price",   "target": "unitPrice",   "type": "double",  "required": false},
+      {"source": "total_amount", "target": "totalAmount", "type": "double",  "required": true},
+      {"source": "sale_date",    "target": "saleDate",    "type": "string",  "required": false},
+      {"source": "customer",     "target": "customer",    "type": "string",  "required": false}
+    ],
+    "numericTotalColumn": "totalAmount"
+  }
+}

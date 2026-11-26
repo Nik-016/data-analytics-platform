@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Root aggregator pom — lets you build all 5 modules with one command:
+      mvn clean package
+  Each child module independently extends spring-boot-starter-parent,
+  so this pom only lists the modules (it does not define versions).
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
+         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>com.demo</groupId>
+    <artifactId>data-automation-platform</artifactId>
+    <version>1.0.0</version>
+    <packaging>pom</packaging>
+    <name>Data Automation and Analytics Integration Platform</name>
+
+    <modules>
+        <module>eureka-server</module>
+        <module>auth-service</module>
+        <module>api-gateway</module>
+        <module>data-service</module>
+        <module>analytics-consumer-service</module>
+    </modules>
+</project>
