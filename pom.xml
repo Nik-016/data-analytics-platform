@@ -1,27 +1,135 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-  Root aggregator pom — lets you build all 5 modules with one command:
-      mvn clean package
-  Each child module independently extends spring-boot-starter-parent,
-  so this pom only lists the modules (it does not define versions).
--->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0
-         https://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>com.demo</groupId>
-    <artifactId>data-automation-platform</artifactId>
+    <!--
+        Parent POM for the Data Automation and Integrated Analytics Tool.
+        It does NOT contain code. It only:
+          1. Inherits sensible defaults from Spring Boot.
+          2. Declares the list of Maven modules (one per microservice + shared library).
+          3. Centralises dependency versions so every service uses the same versions.
+        Each module is built independently: mvn -pl auth-service -am package
+    -->
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.3.5</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.datatool</groupId>
+    <artifactId>data-analytics-tool</artifactId>
     <version>1.0.0</version>
     <packaging>pom</packaging>
-    <name>Data Automation and Analytics Integration Platform</name>
+
+    <name>Data Automation and Integrated Analytics Tool</name>
+    <description>Microservices-based data automation and analytics platform - Phase 1.</description>
 
     <modules>
+        <module>shared-library</module>
         <module>eureka-server</module>
-        <module>auth-service</module>
         <module>api-gateway</module>
+        <module>auth-service</module>
         <module>data-service</module>
-        <module>analytics-consumer-service</module>
+        <module>analytics-consumer</module>
+        <module>knime-service</module>
+        <module>powerbi-service</module>
+        <module>tableau-service</module>
+        <module>ace-service</module>
     </modules>
+
+    <properties>
+        <java.version>17</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <spring-cloud.version>2023.0.3</spring-cloud.version>
+        <jjwt.version>0.12.6</jjwt.version>
+        <commons-io.version>2.17.0</commons-io.version>
+        <commons-csv.version>1.11.0</commons-csv.version>
+        <poi.version>5.2.5</poi.version>
+        <jsch.version>0.2.20</jsch.version>
+        <testcontainers.version>1.20.3</testcontainers.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Spring Cloud BOM - controls all spring-cloud-* versions -->
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- Our own shared library: every service depends on this -->
+            <dependency>
+                <groupId>com.datatool</groupId>
+                <artifactId>shared-library</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- JWT (jjwt) - used by auth-service to sign, by everyone else to verify -->
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-api</artifactId>
+                <version>${jjwt.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-impl</artifactId>
+                <version>${jjwt.version}</version>
+                <scope>runtime</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.jsonwebtoken</groupId>
+                <artifactId>jjwt-jackson</artifactId>
+                <version>${jjwt.version}</version>
+                <scope>runtime</scope>
+            </dependency>
+
+            <!-- Apache Commons CSV - CSV parsing in data-service (Phase 2) -->
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-csv</artifactId>
+                <version>${commons-csv.version}</version>
+            </dependency>
+
+            <!-- Apache POI - XLSX generation in data-service (Phase 3) -->
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml</artifactId>
+                <version>${poi.version}</version>
+            </dependency>
+
+            <!-- JSch (mwiede fork) - SFTP upload in data-service (Phase 3) -->
+            <dependency>
+                <groupId>com.github.mwiede</groupId>
+                <artifactId>jsch</artifactId>
+                <version>${jsch.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <configuration>
+                        <excludes>
+                            <exclude>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                            </exclude>
+                        </excludes>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+
 </project>

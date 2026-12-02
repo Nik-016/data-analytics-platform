@@ -1,36 +1,162 @@
-# Local infrastructure for the learning demo.
-# Brings up PostgreSQL (one instance, two databases) and an SFTP server.
-# All secrets come from .env (never committed to git).
+# =====================================================================
+# Data Automation and Integrated Analytics Tool - Docker Compose (Phase 1)
+# ---------------------------------------------------------------------
+# Prerequisite: build every jar first (from the project root):
+#     mvn -DskipTests package
+# Then start everything:
+#     docker compose up --build
+# Or start only the Phase 1 core to verify auth/JWT/gateway/Eureka on
+# limited hardware:
+#     docker compose up --build postgres eureka-server api-gateway auth-service data-service
+# =====================================================================
 
 services:
+
+  # ---------------- Infrastructure ----------------
   postgres:
-    image: postgres:16
-    container_name: demo-postgres
-    restart: unless-stopped
+    image: postgres:16-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required in .env}
+      POSTGRES_USER: ${POSTGRES_USER:-datatool}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-prod}
+      POSTGRES_DB: ${POSTGRES_DB:-postgres}
+      # init-db.sh reads this space-separated list and creates each database.
+      POSTGRES_MULTIPLE_DATABASES: "${AUTH_DB:-auth_db} ${DATA_DB:-data_db} ${ANALYTICS_DB:-analytics_db}"
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/init-databases.sql:ro
+      - ./docker/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-datatool}"]
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10
+    mem_limit: 256m
 
-  sftp:
-    image: atmoz/sftp:latest
-    container_name: demo-sftp
-    restart: unless-stopped
+  eureka-server:
+    build: ./eureka-server
     ports:
-      - "${SFTP_PORT:-2222}:22"
-    command: "${SFTP_USER:-demo}:${SFTP_PASSWORD:?SFTP_PASSWORD is required in .env}:1001:1001"
-    volumes:
-      - sftp_home:/home/${SFTP_USER:-demo}
+      - "${EUREKA_SERVER_PORT:-8761}:8761"
+    environment:
+      EUREKA_SERVER_PORT: "8761"
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    mem_limit: 384m
+
+  # ---------------- Edge ----------------
+  api-gateway:
+    build: ./api-gateway
+    ports:
+      - "${API_GATEWAY_PORT:-8080}:8080"
+    env_file: .env
+    environment:
+      API_GATEWAY_PORT: "8080"
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_started
+    mem_limit: 384m
+
+  # ---------------- Services (DB-backed) ----------------
+  auth-service:
+    build: ./auth-service
+    ports:
+      - "${AUTH_SERVICE_PORT:-9001}:9001"
+    env_file: .env
+    environment:
+      AUTH_SERVICE_PORT: "9001"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    mem_limit: 384m
+
+  data-service:
+    build: ./data-service
+    ports:
+      - "${DATA_SERVICE_PORT:-9002}:9002"
+    env_file: .env
+    environment:
+      DATA_SERVICE_PORT: "9002"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    mem_limit: 384m
+
+  analytics-consumer:
+    build: ./analytics-consumer
+    ports:
+      - "${ANALYTICS_CONSUMER_PORT:-9003}:9003"
+    env_file: .env
+    environment:
+      ANALYTICS_CONSUMER_PORT: "9003"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+    mem_limit: 384m
+
+  # ---------------- Analytics integration services (no DB in Phase 1) ----
+  knime-service:
+    build: ./knime-service
+    ports: ["${KNIME_SERVICE_PORT:-9004}:9004"]
+    env_file: .env
+    environment:
+      KNIME_SERVICE_PORT: "9004"
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_started
+    mem_limit: 320m
+
+  powerbi-service:
+    build: ./powerbi-service
+    ports: ["${POWERBI_SERVICE_PORT:-9005}:9005"]
+    env_file: .env
+    environment:
+      POWERBI_SERVICE_PORT: "9005"
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_started
+    mem_limit: 320m
+
+  tableau-service:
+    build: ./tableau-service
+    ports: ["${TABLEAU_SERVICE_PORT:-9006}:9006"]
+    env_file: .env
+    environment:
+      TABLEAU_SERVICE_PORT: "9006"
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_started
+    mem_limit: 320m
+
+  ace-service:
+    build: ./ace-service
+    ports: ["${ACE_SERVICE_PORT:-9007}:9007"]
+    env_file: .env
+    environment:
+      ACE_SERVICE_PORT: "9007"
+      EUREKA_DEFAULT_ZONE: http://eureka-server:8761/eureka/
+    depends_on:
+      eureka-server:
+        condition: service_started
+    mem_limit: 320m
 
 volumes:
-  postgres_data:
-  sftp_home:
+  pgdata:

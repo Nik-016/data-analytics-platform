@@ -1,0 +1,43 @@
+# ---------- KNIME Service ----------
+server:
+  port: ${KNIME_SERVICE_PORT:9004}
+
+spring:
+  application:
+    name: knime-service
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+app:
+  jwt:
+    public-key-path: ${JWT_PUBLIC_KEY_PATH:classpath:keys/public-key.pem}
+    issuer: ${JWT_ISSUER:data-analytics-tool}
+    key-size: ${JWT_KEY_SIZE:2048}
+  knime:
+    # mock=true (default) simulates workflow execution without a KNIME Server.
+    # Set mock=false + baseUrl/user/password to call the real KNIME Server REST API.
+    mock: ${KNIME_MOCK:true}
+    base-url: ${KNIME_BASE_URL:http://localhost:8080/knime}
+    workflow-path: ${KNIME_WORKFLOW_PATH:/Users/daia/DataLoad}
+    user: ${KNIME_USER:}
+    password: ${KNIME_PASSWORD:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.datatool: ${LOG_LEVEL:INFO}

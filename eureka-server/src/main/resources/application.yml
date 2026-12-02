@@ -1,7 +1,7 @@
-# Eureka server config.
-# Runs standalone (does not register with itself) on port 8761.
+# Eureka Server configuration.
+# Eureka runs on port 8761 by convention. It does not register with itself.
 server:
-  port: 8761
+  port: ${EUREKA_SERVER_PORT:8761}
 
 spring:
   application:
@@ -9,15 +9,16 @@ spring:
 
 eureka:
   client:
-    # This IS the registry, so it doesn't register with or fetch from itself.
+    # A standalone registry does not need to register or fetch from itself.
     register-with-eureka: false
     fetch-registry: false
     service-url:
-      defaultZone: http://localhost:8761/eureka
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
   server:
-    # Dev convenience: don't evict services that disappear (avoids
-    # noisy self-preservation warnings while services restart).
-    enable-self-preservation: false
+    # Evict instances that stop sending heartbeats. In dev this makes failed
+    # services disappear from the dashboard quickly. Self-preservation is left
+    # ON (default) to avoid mass-eviction flapping on a noisy network.
+    eviction-interval-timer-in-ms: 30000
     wait-time-in-ms-when-sync-empty: 0
 
 management:
@@ -25,3 +26,12 @@ management:
     web:
       exposure:
         include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.netflix.eureka: WARN
+    com.netflix.discovery: WARN
+    root: ${LOG_LEVEL:INFO}

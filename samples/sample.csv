@@ -1,0 +1,6 @@
+order_id,amount,customer
+1,100.50,Alice
+2,,Bob
+3,notanumber,Carol
+4,250.00,Delta
+5,300,Echo

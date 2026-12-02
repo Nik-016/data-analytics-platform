@@ -1,0 +1,34 @@
+# Test profile for the Auth Service.
+# Uses an in-memory H2 database in PostgreSQL compatibility mode so unit and
+# slice tests run without Docker/PostgreSQL. Flyway is disabled; Hibernate
+# creates the schema from the entities (ddl-auto=create-drop).
+spring:
+  datasource:
+    url: jdbc:h2:mem:authdb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password: test-only
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: false
+  cloud:
+    discovery:
+      enabled: false
+
+# Disable Eureka registration during tests (no registry running).
+eureka:
+  client:
+    enabled: false
+
+# Default bootstrap admin (used by bootstrap tests)
+app:
+  bootstrap:
+    admin:
+      username: admin
+      password: test-only
+      email: admin@test.local

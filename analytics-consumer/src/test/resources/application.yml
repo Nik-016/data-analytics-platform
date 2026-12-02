@@ -1,0 +1,28 @@
+# Test profile for the Analytics Consumer. In-memory H2; Flyway off; Eureka off.
+spring:
+  datasource:
+    url: jdbc:h2:mem:analyticsdb;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+  flyway:
+    enabled: false
+  cloud:
+    discovery:
+      enabled: false
+eureka:
+  client:
+    enabled: false
+app:
+  jwt:
+    issuer: data-analytics-tool
+  analytics:
+    async:
+      # Run "async" dispatch synchronously in tests for deterministic behaviour.
+      sync: true

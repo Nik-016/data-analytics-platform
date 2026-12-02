@@ -1,33 +1,68 @@
-# Build output
+# ---------- Maven ----------
 target/
-build/
 *.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+.mvn/timing.properties
 
-# Frontend
-node_modules/
-dist/
-.vite/
-
-# IDE
+# ---------- IDE ----------
 .idea/
 *.iml
 *.iws
+*.ipr
 .vscode/
 .settings/
-.classpath
 .project
+.classpath
+*.swp
 
-# OS
+# ---------- OS ----------
 .DS_Store
 Thumbs.db
 
-# Secrets — never commit
+# ---------- Secrets / environment ----------
 .env
-*.env
-!.env.example
+*.env.local
+# RSA signing keys are generated artefacts; keep them out of git.
+# They are committed ONLY for local dev convenience in this learning project,
+# but real deployments MUST inject keys through environment/vault.
+keys/private-key.pem
+keys/*.pem
 
-# Local runtime files (uploads, generated files, logs)
-storage/
+# ---------- Logs ----------
 logs/
-.run-pids
-*.bak
+*.log
+
+# ---------- Frontend (used from Phase 5) ----------
+node_modules/
+dist/
+npm-debug.log*
+
+# ---------- Docker ----------
+docker/data/
+
+# Security: ignore credentials and private keys at every folder level
+**/.env
+**/.env.*
+!.env.example
+**/keys/*.pem
+*.key
+*.p12
+*.pfx
+
+# Local secrets and generated files
+.env
+.env.*
+!.env.example
+**/keys/private-key.pem
+**/keys/*.key
+*.p12
+*.pfx
+*.log
+hs_err_pid*
+replay_pid*
+**/target/
+**/node_modules/
+**/dist/
+**/uploads/
+logs/

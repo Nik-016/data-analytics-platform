@@ -1,0 +1,61 @@
+# ---------- Analytics Consumer ----------
+server:
+  port: ${ANALYTICS_CONSUMER_PORT:9003}
+
+spring:
+  application:
+    name: analytics-consumer
+
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${ANALYTICS_DB:analytics_db}
+    username: ${POSTGRES_USER:datatool}
+    password: ${POSTGRES_PASSWORD:change-me-in-prod}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+eureka:
+  client:
+    register-with-eureka: true
+    fetch-registry: true
+    service-url:
+      defaultZone: ${EUREKA_DEFAULT_ZONE:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+app:
+  jwt:
+    public-key-path: ${JWT_PUBLIC_KEY_PATH:classpath:keys/public-key.pem}
+    issuer: ${JWT_ISSUER:data-analytics-tool}
+    key-size: ${JWT_KEY_SIZE:2048}
+  analytics:
+    async:
+      # sync=true runs "async" dispatch on the calling thread (tests only).
+      sync: ${ANALYTICS_ASYNC_SYNC:false}
+      pool-size: ${ANALYTICS_ASYNC_POOL_SIZE:2}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: always
+
+logging:
+  level:
+    com.datatool: ${LOG_LEVEL:INFO}

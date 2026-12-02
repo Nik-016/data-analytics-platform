@@ -1,0 +1,137 @@
+{
+  "info": {
+    "name": "Data Automation & Integrated Analytics Tool - Phase 1",
+    "_postman_id": "a1b2c3d4-0001-4a0a-8b0c-phase1",
+    "description": "Phase 1 API smoke tests: login, JWT, gateway routing, per-service auth.\n\nVariables:\n  baseUrl : http://localhost:8080  (API Gateway)\n  token   : set automatically by the Login request test script.\n  adminUser / adminPass : bootstrap admin credentials (match .env DEFAULT_ADMIN_*).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "adminUser", "value": "admin", "type": "string" },
+    { "key": "adminPass", "value": "change-me-now", "type": "string" }
+  ],
+  "auth": { "type": "bearer", "bearer": [ { "key": "token", "value": "{{token}}", "type": "string" } ] },
+  "item": [
+    {
+      "name": "1. Login (bootstrap admin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 OK', function () { pm.response.to.have.status(200); });",
+              "var body = pm.response.json();",
+              "pm.test('token returned', function () { pm.expect(body.accessToken).to.be.a('string'); });",
+              "pm.collectionVariables.set('token', body.accessToken);",
+              "console.log('JWT saved to {{token}}');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "url": { "raw": "{{baseUrl}}/api/auth/login", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "login" ] },
+        "body": { "mode": "raw", "raw": "{\n  \"username\": \"{{adminUser}}\",\n  \"password\": \"{{adminPass}}\"\n}" }
+      }
+    },
+    {
+      "name": "2. Register a new USER",
+      "request": {
+        "method": "POST",
+        "header": [ { "key": "Content-Type", "value": "application/json" } ],
+        "url": { "raw": "{{baseUrl}}/api/auth/register", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "register" ] },
+        "body": { "mode": "raw", "raw": "{\n  \"username\": \"alice\",\n  \"password\": \"secret123\",\n  \"email\": \"alice@datatool.local\"\n}" }
+      }
+    },
+    {
+      "name": "3. Current user (/me) - needs token",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/auth/me", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "me" ] }
+      }
+    },
+    {
+      "name": "4. Validate token",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/auth/validate", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "validate" ] }
+      }
+    },
+    {
+      "name": "5. List users (admin only)",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/auth/users", "host": [ "{{baseUrl}}" ], "path": [ "api", "auth", "users" ] }
+      }
+    },
+    {
+      "name": "6. Protected route WITHOUT token (expect 401)",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "noauth" },
+        "url": { "raw": "{{baseUrl}}/api/data/status", "host": [ "{{baseUrl}}" ], "path": [ "api", "data", "status" ] }
+      }
+    },
+    {
+      "name": "7. Data Service status (token)",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/data/status", "host": [ "{{baseUrl}}" ], "path": [ "api", "data", "status" ] }
+      }
+    },
+    {
+      "name": "8. Analytics Consumer status (token)",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/analytics/status", "host": [ "{{baseUrl}}" ], "path": [ "api", "analytics", "status" ] }
+      }
+    },
+    {
+      "name": "9. KNIME Service status (token)",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/knime/status", "host": [ "{{baseUrl}}" ], "path": [ "api", "knime", "status" ] }
+      }
+    },
+    {
+      "name": "10. Power BI Service status (token)",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/powerbi/status", "host": [ "{{baseUrl}}" ], "path": [ "api", "powerbi", "status" ] }
+      }
+    },
+    {
+      "name": "11. Tableau Service status (token)",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/tableau/status", "host": [ "{{baseUrl}}" ], "path": [ "api", "tableau", "status" ] }
+      }
+    },
+    {
+      "name": "12. ACE Service status (token)",
+      "request": {
+        "method": "GET",
+        "url": { "raw": "{{baseUrl}}/api/ace/status", "host": [ "{{baseUrl}}" ], "path": [ "api", "ace", "status" ] }
+      }
+    },
+    {
+      "name": "13. Gateway health (public)",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "noauth" },
+        "url": { "raw": "{{baseUrl}}/actuator/health", "host": [ "{{baseUrl}}" ], "path": [ "actuator", "health" ] }
+      }
+    },
+    {
+      "name": "14. Eureka registry (open in browser)",
+      "request": {
+        "method": "GET",
+        "auth": { "type": "noauth" },
+        "url": { "raw": "http://localhost:8761", "host": [ "localhost" ], "port": "8761" }
+      }
+    }
+  ]
+}
