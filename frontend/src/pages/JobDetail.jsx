@@ -11,6 +11,7 @@ export default function JobDetail() {
     try {
       const { data } = await client.get(`/api/data/jobs/${id}`)
       setJob(data)
+      setError('')
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to load job')
     }
@@ -18,27 +19,81 @@ export default function JobDetail() {
 
   useEffect(() => {
     load()
-    const t = setInterval(load, 5000) // refresh so the status + summary appear
+    const t = setInterval(load, 5000)
     return () => clearInterval(t)
   }, [load])
 
-  if (error) return <div className="card"><div className="error">{error}</div><Link to="/jobs">&larr; Back</Link></div>
-  if (!job) return <div className="card"><div className="empty">Loading...</div></div>
+  if (error) {
+    return (
+      <div className="card">
+        <div className="error">{error}</div>
+        <Link to="/jobs">&larr; Back</Link>
+      </div>
+    )
+  }
+
+  if (!job) {
+    return <div className="card"><div className="empty">Loading...</div></div>
+  }
 
   return (
     <div className="card">
-      <h2>Job #{job.jobId} <span className={`badge ${job.status}`}>{job.status}</span></h2>
+      <h2>
+        Job #{job.jobId}{' '}
+        <span className={`badge ${job.status}`}>{job.status}</span>
+      </h2>
+
       <dl className="kv">
-        <dt>File</dt><dd>{job.fileName}</dd>
-        <dt>Config</dt><dd>{job.configName}</dd>
-        <dt>Records</dt><dd>{job.recordCount}</dd>
-        <dt>Total amount</dt><dd>${job.totalAmount}</dd>
-        <dt>Uploaded by</dt><dd>{job.uploadedBy}</dd>
-        <dt>Uploaded at</dt><dd>{job.uploadedAt ? new Date(job.uploadedAt).toLocaleString() : ''}</dd>
-        <dt>Completed at</dt><dd>{job.completedAt ? new Date(job.completedAt).toLocaleString() : '—'}</dd>
-        <dt>Excel file</dt><dd>{job.excelFileName || '—'}</dd>
-        <dt>Analytics summary</dt><dd>{job.summary || '—'}</dd>
+        <dt>File</dt>
+        <dd>{job.originalFilename || '—'}</dd>
+
+        <dt>Uploaded by</dt>
+        <dd>{job.ownerUsername || '—'}</dd>
+
+        <dt>Total records</dt>
+        <dd>{job.totalRecords ?? 0}</dd>
+
+        <dt>Valid records</dt>
+        <dd>{job.validRecords ?? 0}</dd>
+
+        <dt>Invalid records</dt>
+        <dd>{job.invalidRecords ?? 0}</dd>
+
+        <dt>Uploaded at</dt>
+        <dd>{job.createdAt ? new Date(job.createdAt).toLocaleString() : '—'}</dd>
+
+        <dt>Completed at</dt>
+        <dd>{job.completedAt ? new Date(job.completedAt).toLocaleString() : '—'}</dd>
+
+        <dt>Error</dt>
+        <dd>{job.errorMessage || '—'}</dd>
       </dl>
+
+      <h3>Processing configuration</h3>
+      <pre style={{ whiteSpace: 'pre-wrap', overflowX: 'auto' }}>
+        {job.configSnapshot
+          ? JSON.stringify(job.configSnapshot, null, 2)
+          : 'No configuration snapshot available.'}
+      </pre>
+
+      {job.invalidRows?.length > 0 && (
+        <>
+          <h3>Invalid rows</h3>
+          <pre style={{ whiteSpace: 'pre-wrap', overflowX: 'auto' }}>
+            {JSON.stringify(job.invalidRows, null, 2)}
+          </pre>
+        </>
+      )}
+
+      {job.sampleValidRecords?.length > 0 && (
+        <>
+          <h3>Sample valid records</h3>
+          <pre style={{ whiteSpace: 'pre-wrap', overflowX: 'auto' }}>
+            {JSON.stringify(job.sampleValidRecords, null, 2)}
+          </pre>
+        </>
+      )}
+
       <div className="row" style={{ marginTop: 16 }}>
         <Link to="/jobs">&larr; All jobs</Link>
       </div>

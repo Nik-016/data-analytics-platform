@@ -11,6 +11,7 @@ export default function Jobs() {
     try {
       const { data } = await client.get('/api/data/jobs')
       setJobs(data)
+      setError('')
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to load jobs')
     } finally {
@@ -18,8 +19,6 @@ export default function Jobs() {
     }
   }, [])
 
-  // Load once, then auto-refresh every 5s so the status badge updates as the
-  // pipeline runs and the analytics consumer calls back.
   useEffect(() => {
     load()
     const id = setInterval(load, 5000)
@@ -39,19 +38,25 @@ export default function Jobs() {
           <table>
             <thead>
               <tr>
-                <th>ID</th><th>File</th><th>Status</th><th>Records</th>
-                <th>Total</th><th>Uploaded</th>
+                <th>ID</th>
+                <th>File</th>
+                <th>Status</th>
+                <th>Total records</th>
+                <th>Valid</th>
+                <th>Invalid</th>
+                <th>Uploaded</th>
               </tr>
             </thead>
             <tbody>
               {jobs.map((j) => (
                 <tr key={j.jobId}>
                   <td><Link to={`/jobs/${j.jobId}`}>#{j.jobId}</Link></td>
-                  <td>{j.fileName}</td>
+                  <td>{j.originalFilename || '—'}</td>
                   <td><span className={`badge ${j.status}`}>{j.status}</span></td>
-                  <td>{j.recordCount}</td>
-                  <td>${j.totalAmount}</td>
-                  <td>{j.uploadedAt ? new Date(j.uploadedAt).toLocaleString() : ''}</td>
+                  <td>{j.totalRecords ?? 0}</td>
+                  <td>{j.validRecords ?? 0}</td>
+                  <td>{j.invalidRecords ?? 0}</td>
+                  <td>{j.createdAt ? new Date(j.createdAt).toLocaleString() : '—'}</td>
                 </tr>
               ))}
             </tbody>

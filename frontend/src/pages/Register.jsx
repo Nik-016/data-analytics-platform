@@ -16,7 +16,7 @@ export default function Register() {
     setError('')
     try {
       const { data } = await client.post('/api/auth/register', form)
-      login(data.token, { username: data.username, email: data.email, roles: data.roles })
+      login(data.accessToken, { username: data.username, roles: data.roles })
       navigate('/')
     } catch (err) {
       const body = err.response?.data

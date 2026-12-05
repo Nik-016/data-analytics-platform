@@ -2,32 +2,62 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import client from '../api/client'
 
+const salesConfig = {
+  requiredColumns: ['region', 'product', 'quantity', 'total_amount'],
+  columnMappings: {
+    region: 'region',
+    product: 'product',
+    category: 'category',
+    quantity: 'quantity',
+    unit_price: 'unitPrice',
+    total_amount: 'totalAmount',
+    sale_date: 'saleDate',
+    customer: 'customer'
+  },
+  validations: [],
+  outputColumns: [
+    'region',
+    'product',
+    'category',
+    'quantity',
+    'unitPrice',
+    'totalAmount',
+    'saleDate',
+    'customer'
+  ]
+}
+
 export default function Dashboard() {
   const [file, setFile] = useState(null)
-  const [configName, setConfigName] = useState('default')
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
 
   const submit = async (e) => {
     e.preventDefault()
+
     if (!file) {
       setError('Choose a CSV file first')
       return
     }
+
     setLoading(true)
     setError('')
     setResult(null)
+
     try {
       const fd = new FormData()
       fd.append('file', file)
-      fd.append('configName', configName)
-      const { data } = await client.post('/api/data/jobs/upload', fd, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      })
+      fd.append('config', JSON.stringify(salesConfig))
+
+      const { data } = await client.post('/api/data/uploads', fd)
       setResult(data)
     } catch (err) {
-      setError(err.response?.data?.error || 'Upload failed')
+      setError(
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        'Upload failed'
+      )
     } finally {
       setLoading(false)
     }
@@ -37,22 +67,30 @@ export default function Dashboard() {
     <>
       <div className="card">
         <h2>Upload a CSV</h2>
+
         <form className="form wide" onSubmit={submit}>
           <div className="field">
             <label>CSV file</label>
-            <input type="file" accept=".csv" onChange={(e) => setFile(e.target.files[0])} required />
+            <input
+              type="file"
+              accept=".csv"
+              onChange={(e) => setFile(e.target.files[0] || null)}
+              required
+            />
           </div>
+
           <div className="field">
             <label>Configuration</label>
-            <select value={configName} onChange={(e) => setConfigName(e.target.value)}>
-              <option value="default">default</option>
-            </select>
+            <input type="text" value="Sales CSV (default)" readOnly />
           </div>
+
           {error && <div className="error">{error}</div>}
+
           <button className="btn" disabled={loading}>
             {loading ? 'Processing...' : 'Upload & Process'}
           </button>
         </form>
+
         <div className="hint">
           Expected columns: region, product, category, quantity, unit_price,
           total_amount, sale_date, customer
@@ -61,22 +99,37 @@ export default function Dashboard() {
 
       {result && (
         <div className="card">
-          <h2>Job created</h2>
+          <h2>Upload processed</h2>
+
           <dl className="kv">
             <dt>Job ID</dt>
-            <dd><Link to={`/jobs/${result.jobId}`}>#{result.jobId}</Link></dd>
+            <dd>
+              <Link to={`/jobs/${result.jobId}`}>#{result.jobId}</Link>
+            </dd>
+
             <dt>File</dt>
-            <dd>{result.fileName}</dd>
+            <dd>{result.originalFilename}</dd>
+
             <dt>Status</dt>
-            <dd><span className={`badge ${result.status}`}>{result.status}</span></dd>
-            <dt>Records</dt>
-            <dd>{result.recordCount}</dd>
-            <dt>Total amount</dt>
-            <dd>${result.totalAmount}</dd>
+            <dd>
+              <span className={`badge ${result.status}`}>
+                {result.status}
+              </span>
+            </dd>
+
+            <dt>Total records</dt>
+            <dd>{result.totalRecords}</dd>
+
+            <dt>Valid records</dt>
+            <dd>{result.validRecords}</dd>
+
+            <dt>Invalid records</dt>
+            <dd>{result.invalidRecords}</dd>
           </dl>
+
           <div className="hint">
-            The analytics consumer picks up the Excel and marks the job COMPLETED
-            within ~30s — watch it update on the <Link to="/jobs">Jobs</Link> page.
+            Processing results are available immediately. Visit the{' '}
+            <Link to="/jobs">Jobs</Link> page to view your job.
           </div>
         </div>
       )}
@@ -84,12 +137,9 @@ export default function Dashboard() {
       <div className="card">
         <h2>How it works</h2>
         <p className="muted">
-          Upload a CSV &rarr; data-service parses it with the JSON config, stores
-          rows in PostgreSQL, generates an Excel (Apache POI), and uploads it to
-          SFTP. The analytics-consumer polls SFTP every 30s, summarizes the file
-          (row count + total), and calls back through Eureka to set the job
-          COMPLETED. Status flows UPLOADED &rarr; PROCESSED &rarr; SENT_TO_SFTP
-          &rarr; COMPLETED (or FAILED).
+          Upload a CSV → the data-service applies the JSON processing
+          configuration, validates and maps records, stores the results
+          in PostgreSQL, and returns the job status and record counts.
         </p>
       </div>
     </>

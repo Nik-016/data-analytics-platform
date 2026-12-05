@@ -16,7 +16,7 @@ export default function Login() {
     setError('')
     try {
       const { data } = await client.post('/api/auth/login', form)
-      login(data.token, { username: data.username, email: data.email, roles: data.roles })
+      login(data.accessToken, { username: data.username, roles: data.roles })
       navigate('/')
     } catch (err) {
       setError(err.response?.data?.error || 'Login failed')

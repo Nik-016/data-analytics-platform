@@ -2,7 +2,7 @@
 # Prerequisite (run once from the project root):
 #     mvn -DskipTests package
 # The jar is then built in each module's target/ directory and copied here.
-FROM eclipse-temurin:17-jre-alpine
+FROM eclipse-temurin:17-jre-jammy
 
 WORKDIR /app
 

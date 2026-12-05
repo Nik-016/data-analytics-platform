@@ -17,17 +17,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
-/**
- * Generates an XLSX report for a completed data-processing job and uploads it
- * (SFTP, or local fallback when SFTP is disabled). Each report is recorded in
- * {@code generated_reports}.
- *
- * <p>Each repository call is its own transaction (SimpleJpaRepository); the
- * method itself is not transactional, so no database transaction is held open
- * during the (potentially slow) SFTP upload.
- */
 @Service
 public class ReportService {
+
+    public record DownloadedReport(String filename, byte[] content) {}
 
     private final DataProcessingJobRepository jobRepository;
     private final ProcessedRecordRepository processedRecordRepository;
@@ -52,44 +45,72 @@ public class ReportService {
 
     public ReportResponse generate(String jobId, String username, boolean isAdmin) {
         DataProcessingJob job = loadOwnedJob(jobId, username, isAdmin);
+
         if (job.getStatus() != JobStatus.COMPLETED) {
             throw new BadRequestException("Cannot generate a report for job " + jobId
                     + " with status " + job.getStatus());
         }
-        List<ProcessedRecord> valid = processedRecordRepository.findByJobOrderByIdAsc(job);
-        List<InvalidRecord> invalid = invalidRecordRepository.findByJobOrderByIdAsc(job);
+
+        List<ProcessedRecord> valid =
+                processedRecordRepository.findByJobOrderByIdAsc(job);
+        List<InvalidRecord> invalid =
+                invalidRecordRepository.findByJobOrderByIdAsc(job);
 
         byte[] xlsx = excelReportService.generate(job, valid, invalid);
-        String filename = "report-" + job.getJobId() + "-" + System.currentTimeMillis() + ".xlsx";
+        String filename = "report-" + job.getJobId() + "-"
+                + System.currentTimeMillis() + ".xlsx";
         SftpService.UploadResult uploaded = sftpService.upload(xlsx, filename);
 
         DataProcessingJob jobReference = jobRepository.getReferenceById(job.getId());
-        GeneratedReport saved = reportRepository.save(new GeneratedReport(jobReference, filename,
-                uploaded.location(), uploaded.path(),
-                job.getValidRecords(), job.getInvalidRecords(), uploaded.size(), username));
+        GeneratedReport saved = reportRepository.save(new GeneratedReport(
+                jobReference, filename, uploaded.location(), uploaded.path(),
+                job.getValidRecords(), job.getInvalidRecords(),
+                uploaded.size(), username));
+
         return toResponse(saved, job.getJobId());
     }
 
     @Transactional(readOnly = true)
-    public List<ReportResponse> listForJob(String jobId, String username, boolean isAdmin) {
+    public List<ReportResponse> listForJob(
+            String jobId, String username, boolean isAdmin) {
         DataProcessingJob job = loadOwnedJob(jobId, username, isAdmin);
+
         return reportRepository.findByJobOrderByIdDesc(job).stream()
                 .map(r -> toResponse(r, job.getJobId()))
                 .toList();
     }
 
-    private DataProcessingJob loadOwnedJob(String jobId, String username, boolean isAdmin) {
+    public DownloadedReport download(
+            String jobId, Long reportId, String username, boolean isAdmin) {
+        DataProcessingJob job = loadOwnedJob(jobId, username, isAdmin);
+
+        GeneratedReport report = reportRepository.findByIdAndJob(reportId, job)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Report not found: " + reportId));
+
+        byte[] content = sftpService.download(
+                report.getLocation(), report.getPath(), report.getFilename());
+
+        return new DownloadedReport(report.getFilename(), content);
+    }
+
+    private DataProcessingJob loadOwnedJob(
+            String jobId, String username, boolean isAdmin) {
         DataProcessingJob job = jobRepository.findByJobId(jobId)
-                .orElseThrow(() -> new ResourceNotFoundException("Job not found: " + jobId));
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Job not found: " + jobId));
+
         if (!isAdmin && !job.getOwnerUsername().equals(username)) {
             throw new ResourceNotFoundException("Job not found: " + jobId);
         }
+
         return job;
     }
 
     private ReportResponse toResponse(GeneratedReport r, String jobId) {
-        return new ReportResponse(r.getId(), jobId, r.getFilename(), r.getLocation(), r.getPath(),
-                r.getValidRecordCount(), r.getInvalidRecordCount(), r.getFileSize(),
-                r.getOwnerUsername(), r.getCreatedAt());
+        return new ReportResponse(
+                r.getId(), jobId, r.getFilename(), r.getLocation(), r.getPath(),
+                r.getValidRecordCount(), r.getInvalidRecordCount(),
+                r.getFileSize(), r.getOwnerUsername(), r.getCreatedAt());
     }
 }

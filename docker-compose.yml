@@ -14,7 +14,7 @@ services:
 
   # ---------------- Infrastructure ----------------
   postgres:
-    image: postgres:16-alpine
+    image: postgres:16
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-datatool}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-prod}
@@ -22,7 +22,7 @@ services:
       # init-db.sh reads this space-separated list and creates each database.
       POSTGRES_MULTIPLE_DATABASES: "${AUTH_DB:-auth_db} ${DATA_DB:-data_db} ${ANALYTICS_DB:-analytics_db}"
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - ./docker/init-db.sh:/docker-entrypoint-initdb.d/init-db.sh:ro
       - pgdata:/var/lib/postgresql/data

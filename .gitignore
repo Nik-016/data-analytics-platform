@@ -66,3 +66,4 @@ replay_pid*
 **/dist/
 **/uploads/
 logs/
+/auth-service/src/main/resources/keys/private-key.pem

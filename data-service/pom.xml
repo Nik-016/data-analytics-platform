@@ -101,6 +101,9 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <mainClass>com.datatool.dataservice.DataServiceApplication</mainClass>
+                </configuration>
             </plugin>
         </plugins>
     </build>
