@@ -1,0 +1,14 @@
+flowchart TD
+    FE["React Frontend<br/>Vite SPA :5173"] --> GW["API Gateway :8080<br/>JWT filter + CORS"]
+    GW -. discovery .-> EUR[("Eureka :8761")]
+    GW -->|lb://| AUTH["Auth Service :9001<br/>BCrypt + RSA sign"]
+    GW -->|lb://| DATA["Data Service :9002<br/>CSV + Excel"]
+    GW -->|lb://| AC["Analytics Consumer :9003<br/>orchestration"]
+    GW -->|lb://| INT["Integration Services<br/>KNIME :9004 / PowerBI :9005<br/>Tableau :9006 / ACE :9007"]
+    AUTH --> PG[("PostgreSQL<br/>auth_db / data_db / analytics_db")]
+    DATA --> PG
+    AC --> PG
+    AUTH -. signs .- KEY[("RSA private key")]
+    SL["shared-library (JAR)<br/>public key + JWT verify + DTOs"] -. bundled .-> GW & AUTH & DATA & AC & INT
+    AC -. JWT forwarded .-> DATA
+    AC -. JWT forwarded .-> INT

@@ -140,6 +140,77 @@ class ReportGenerationIntegrationTest {
                 .andExpect(status().isNotFound());
     }
 
+    @Test
+    void generatedReportCanBeDownloaded() throws Exception {
+        String token = token("alice", List.of("USER"));
+
+        MockMultipartFile file = new MockMultipartFile("file", "sample.csv",
+                MediaType.TEXT_PLAIN_VALUE, CSV.getBytes(StandardCharsets.UTF_8));
+        MvcResult uploadResult = mvc.perform(multipart("/api/data/uploads")
+                        .file(file)
+                        .param("config", CONFIG_JSON)
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        String jobId = com.jayway.jsonpath.JsonPath.read(
+                uploadResult.getResponse().getContentAsString(), "$.jobId");
+
+        MvcResult reportResult = mvc.perform(post("/api/data/jobs/" + jobId + "/reports")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andReturn();
+        Long reportId = ((Number) com.jayway.jsonpath.JsonPath.read(
+                reportResult.getResponse().getContentAsString(), "$.id")).longValue();
+
+        // Download the generated file: secure, owner-scoped, real xlsx bytes.
+        MvcResult download = mvc.perform(get("/api/data/jobs/" + jobId + "/reports/" + reportId + "/download")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .andReturn();
+
+        byte[] body = download.getResponse().getContentAsByteArray();
+        if (body.length == 0) {
+            throw new AssertionError("Downloaded report body must not be empty");
+        }
+        // A real XLSX starts with the ZIP local-file-header signature PK\x03\x04.
+        if (body.length < 4 || body[0] != 'P' || body[1] != 'K') {
+            throw new AssertionError("Downloaded body is not a valid XLSX (missing PK signature)");
+        }
+
+        // cross-user download is rejected
+        mvc.perform(get("/api/data/jobs/" + jobId + "/reports/" + reportId + "/download")
+                        .header("Authorization", "Bearer " + token("bob", List.of("USER"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void downloadReportWithoutTokenIsUnauthorized() throws Exception {
+        // The report download endpoint requires authentication (anyRequest().authenticated()).
+        mvc.perform(get("/api/data/jobs/any-job/reports/1/download"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void crossUserListReportsIsNotFound() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "sample.csv",
+                MediaType.TEXT_PLAIN_VALUE, CSV.getBytes(StandardCharsets.UTF_8));
+        MvcResult uploadResult = mvc.perform(multipart("/api/data/uploads")
+                        .file(file)
+                        .param("config", CONFIG_JSON)
+                        .header("Authorization", "Bearer " + token("alice", List.of("USER"))))
+                .andExpect(status().isOk())
+                .andReturn();
+        String jobId = com.jayway.jsonpath.JsonPath.read(
+                uploadResult.getResponse().getContentAsString(), "$.jobId");
+
+        // bob cannot even LIST reports for alice's job -> 404 (no existence leak).
+        mvc.perform(get("/api/data/jobs/" + jobId + "/reports")
+                        .header("Authorization", "Bearer " + token("bob", List.of("USER"))))
+                .andExpect(status().isNotFound());
+    }
+
     private static void assertThatFileExists(String path) throws java.io.IOException {
         Path file = Paths.get(path);
         if (!Files.exists(file) || Files.size(file) <= 0) {

@@ -1,0 +1,29 @@
+sequenceDiagram
+    actor U as User
+    participant FE as Frontend
+    participant GW as Gateway
+    participant AC as AnalyticsConsumer
+    participant DS as DataService
+    participant PA as PlatformAdapter
+    participant ST as Storage
+    U->>FE: Create analytics job
+    FE->>GW: POST /api/analytics/jobs (JWT)
+    GW->>GW: validate JWT
+    GW->>AC: forward
+    AC-->>FE: 202 QUEUED (jobId)
+    FE-->>U: show jobId
+    AC->>DS: generateReport + downloadReport (JWT forwarded)
+    DS-->>AC: report bytes
+    AC->>PA: push dataset (mock or real)
+    PA-->>AC: IntegrationResult
+    AC->>ST: store output file
+    AC->>AC: mark job COMPLETED
+    U->>FE: poll status
+    FE->>GW: GET /api/analytics/jobs/{id}
+    GW->>AC: forward
+    AC-->>FE: COMPLETED + result
+    U->>FE: download output
+    FE->>GW: GET .../output/download
+    GW->>AC: forward
+    AC->>ST: read output
+    AC-->>U: report bytes (owner-scoped)

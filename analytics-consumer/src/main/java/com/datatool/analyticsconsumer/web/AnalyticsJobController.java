@@ -3,9 +3,13 @@ package com.datatool.analyticsconsumer.web;
 import com.datatool.analyticsconsumer.dto.AnalyticsJobResponse;
 import com.datatool.analyticsconsumer.dto.CreateAnalyticsJobRequest;
 import com.datatool.analyticsconsumer.service.AnalyticsJobService;
+import com.datatool.analyticsconsumer.service.AnalyticsJobService.ReportDownload;
 import com.datatool.shared.security.SecurityConstants;
 import jakarta.validation.Valid;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,13 +20,15 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.List;
 
 /**
- * Analytics job endpoints (Phase 3). Creating a job returns 202 (Accepted) with
- * the job in QUEUED state; the client polls {@code GET /jobs/{jobId}} until the
- * status reaches COMPLETED or FAILED.
+ * Analytics job endpoints. Creating a job returns 202 (Accepted) with the job in
+ * QUEUED state; the client polls {@code GET /jobs/{jobId}} until the status
+ * reaches a terminal state. {@code GET /jobs/{jobId}/output/download} streams
+ * the stored platform output file for a completed job (owner-scoped).
  */
 @RestController
 @RequestMapping("/api/analytics")
@@ -50,6 +56,18 @@ public class AnalyticsJobController {
     @GetMapping("/jobs/{jobId}")
     public AnalyticsJobResponse get(@PathVariable String jobId, Authentication authentication) {
         return analyticsJobService.get(jobId, authentication.getName(), isAdmin(authentication));
+    }
+
+    @GetMapping("/jobs/{jobId}/output/download")
+    public ResponseEntity<byte[]> downloadOutput(@PathVariable String jobId, Authentication authentication) {
+        ReportDownload download = analyticsJobService.downloadOutput(
+                jobId, authentication.getName(), isAdmin(authentication));
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentDisposition(ContentDisposition.attachment()
+                .filename(download.filename(), StandardCharsets.UTF_8).build());
+        headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
+        headers.setContentLength(download.content().length);
+        return ResponseEntity.ok().headers(headers).body(download.content());
     }
 
     private boolean isAdmin(Authentication authentication) {

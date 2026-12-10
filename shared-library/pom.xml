@@ -59,6 +59,13 @@
             <artifactId>jjwt-jackson</artifactId>
         </dependency>
 
+        <!-- JSch (mwiede fork) - shared SFTP/storage backend used by data-service
+             (reports) and analytics-consumer (analytics output) -->
+        <dependency>
+            <groupId>com.github.mwiede</groupId>
+            <artifactId>jsch</artifactId>
+        </dependency>
+
         <!-- Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

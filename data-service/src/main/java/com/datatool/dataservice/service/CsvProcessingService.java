@@ -14,6 +14,9 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -95,6 +98,16 @@ public class CsvProcessingService {
                             "Invalid regex for '" + rule.column() + "': " + e.getMessage());
                 }
             }
+            if (rule.type() == ValidationType.DATE) {
+                String fmt = (rule.pattern() == null || rule.pattern().isBlank())
+                        ? "yyyy-MM-dd" : rule.pattern();
+                try {
+                    DateTimeFormatter.ofPattern(fmt);
+                } catch (Exception e) {
+                    throw new BadRequestException(
+                            "Invalid date format for '" + rule.column() + "': " + e.getMessage());
+                }
+            }
         }
     }
 
@@ -121,7 +134,13 @@ public class CsvProcessingService {
         CSVRecord headerRecord = records.get(0);
         List<String> headers = new ArrayList<>();
         for (int i = 0; i < headerRecord.size(); i++) {
-            headers.add(headerRecord.get(i));
+            String h = headerRecord.get(i);
+            // Strip a leading UTF-8 BOM (U+FEFF) that some editors prepend; without
+            // this the first required column never matches and the upload is rejected.
+            if (i == 0 && h != null && !h.isEmpty() && h.charAt(0) == '\uFEFF') {
+                h = h.substring(1);
+            }
+            headers.add(h);
         }
 
         List<String> missing = new ArrayList<>();
@@ -243,6 +262,13 @@ public class CsvProcessingService {
                         errors.add(col + " does not match the required pattern");
                     }
                 }
+                case DATE -> {
+                    String fmt = (rule.pattern() == null || rule.pattern().isBlank())
+                            ? "yyyy-MM-dd" : rule.pattern();
+                    if (!isDate(value, fmt)) {
+                        errors.add(col + " must be a date matching " + fmt);
+                    }
+                }
             }
         }
         return errors;
@@ -267,6 +293,18 @@ public class CsvProcessingService {
             Integer.parseInt(value.trim());
             return true;
         } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    private boolean isDate(String value, String pattern) {
+        if (value == null || value.isBlank()) {
+            return false;
+        }
+        try {
+            LocalDate.parse(value.trim(), DateTimeFormatter.ofPattern(pattern));
+            return true;
+        } catch (DateTimeParseException e) {
             return false;
         }
     }

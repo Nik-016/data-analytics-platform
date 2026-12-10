@@ -1,0 +1,13 @@
+flowchart LR
+    U["User"] -->|1 login| AUTH["Auth Service"]
+    AUTH -->|2 JWT| U
+    U -->|3 upload CSV| DATA["Data Service"]
+    DATA -->|4 process + validate| DB[("data_db")]
+    DATA -->|5 generate XLSX| POI["Apache POI"]
+    POI -->|6 report bytes| ST["Storage<br/>SFTP / local fallback"]
+    U -->|7 create analytics job| AC["Analytics Consumer"]
+    AC -->|8 generateReport + download| DATA
+    AC -->|9 push dataset| PLAT["KNIME / PowerBI<br/>Tableau / ACE"]
+    AC -->|10 store output| ST
+    U -->|11 poll status + download| FE["React Reports page"]
+    FE -->|12 render report| U

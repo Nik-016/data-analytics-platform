@@ -5,13 +5,24 @@ import client from '../api/client'
 export default function JobDetail() {
   const { id } = useParams()
   const [job, setJob] = useState(null)
+  const [reports, setReports] = useState([])
   const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
 
   const load = useCallback(async () => {
     try {
       const { data } = await client.get(`/api/data/jobs/${id}`)
       setJob(data)
       setError('')
+      if (data.status === 'COMPLETED') {
+        try {
+          const { data: reps } = await client.get(`/api/data/jobs/${id}/reports`)
+          setReports(reps)
+        } catch {
+          setReports([])
+        }
+      }
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to load job')
     }
@@ -22,6 +33,37 @@ export default function JobDetail() {
     const t = setInterval(load, 5000)
     return () => clearInterval(t)
   }, [load])
+
+  const downloadReport = async (reportId, filename) => {
+    try {
+      const res = await client.get(
+        `/api/data/jobs/${id}/reports/${reportId}/download`,
+        { responseType: 'blob' }
+      )
+      const url = URL.createObjectURL(res.data)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filename || 'processed.xlsx'
+      a.click()
+      URL.revokeObjectURL(url)
+    } catch (err) {
+      setMsg(err.response?.data?.error || 'Download failed')
+    }
+  }
+
+  const generateReport = async () => {
+    setBusy(true)
+    setMsg('')
+    try {
+      await client.post(`/api/data/jobs/${id}/reports`)
+      setMsg('Excel report generated.')
+      await load()
+    } catch (err) {
+      setMsg(err.response?.data?.error || 'Generation failed')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   if (error) {
     return (
@@ -35,6 +77,9 @@ export default function JobDetail() {
   if (!job) {
     return <div className="card"><div className="empty">Loading...</div></div>
   }
+
+  const completed = job.status === 'COMPLETED'
+  const records = job.sampleValidRecords || []
 
   return (
     <div className="card">
@@ -69,28 +114,75 @@ export default function JobDetail() {
         <dd>{job.errorMessage || '—'}</dd>
       </dl>
 
-      <h3>Processing configuration</h3>
-      <pre style={{ whiteSpace: 'pre-wrap', overflowX: 'auto' }}>
-        {job.configSnapshot
-          ? JSON.stringify(job.configSnapshot, null, 2)
-          : 'No configuration snapshot available.'}
-      </pre>
+      {completed && (
+        <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 12, marginBottom: 12 }}>
+          <Link className="btn" to={`/analytics?jobId=${job.jobId}`}>Send to analytics →</Link>
+          <button className="btn ghost" onClick={generateReport} disabled={busy}>
+            {busy ? 'Generating…' : 'Generate Excel report'}
+          </button>
+        </div>
+      )}
 
-      {job.invalidRows?.length > 0 && (
+      {msg && <div className="hint">{msg}</div>}
+
+      {reports.length > 0 && (
         <>
-          <h3>Invalid rows</h3>
-          <pre style={{ whiteSpace: 'pre-wrap', overflowX: 'auto' }}>
-            {JSON.stringify(job.invalidRows, null, 2)}
-          </pre>
+          <h3>Processed Excel reports</h3>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr><th>File</th><th>Valid</th><th>Invalid</th><th>Size</th><th>Date</th><th>Action</th></tr>
+              </thead>
+              <tbody>
+                {reports.map((r) => (
+                  <tr key={r.id}>
+                    <td>{r.filename}</td>
+                    <td>{r.validRecordCount}</td>
+                    <td>{r.invalidRecordCount}</td>
+                    <td>{Math.round((r.fileSize || 0) / 1024)} KB</td>
+                    <td>{r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'}</td>
+                    <td>
+                      <button className="btn ghost sm" onClick={() => downloadReport(r.id, r.filename)}>
+                        Download
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       )}
 
-      {job.sampleValidRecords?.length > 0 && (
+      <h3>Processing configuration</h3>
+      <pre className="code">{job.configSnapshot
+        ? JSON.stringify(job.configSnapshot, null, 2)
+        : 'No configuration snapshot available.'}</pre>
+
+      {records.length > 0 && (
         <>
-          <h3>Sample valid records</h3>
-          <pre style={{ whiteSpace: 'pre-wrap', overflowX: 'auto' }}>
-            {JSON.stringify(job.sampleValidRecords, null, 2)}
-          </pre>
+          <h3>Processed records (sample)</h3>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr>{Object.keys(records[0]).map((k) => <th key={k}>{k}</th>)}</tr>
+              </thead>
+              <tbody>
+                {records.map((row, i) => (
+                  <tr key={i}>
+                    {Object.keys(records[0]).map((k) => <td key={k}>{String(row[k] ?? '')}</td>)}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+
+      {job.invalidRows?.length > 0 && (
+        <>
+          <h3>Processing errors ({job.invalidRows.length} invalid rows)</h3>
+          <pre className="code">{JSON.stringify(job.invalidRows, null, 2)}</pre>
         </>
       )}
 

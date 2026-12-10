@@ -15,10 +15,16 @@ export default function Layout() {
     <>
       <div className="navbar">
         <div className="brand">Data Analytics Platform</div>
+        <button className="nav-toggle" aria-label="Toggle navigation" onClick={(e) => {
+          const nav = e.currentTarget.parentElement.querySelector('nav')
+          nav.classList.toggle('open')
+        }}>☰</button>
         <div className="spacer" />
         <nav>
-          <NavLink to="/">Dashboard</NavLink>
+          <NavLink to="/" end>Dashboard</NavLink>
           <NavLink to="/jobs">Jobs</NavLink>
+          <NavLink to="/analytics">Analytics</NavLink>
+          <NavLink to="/reports">Reports</NavLink>
           {isAdmin && <NavLink to="/admin">Admin</NavLink>}
         </nav>
         <span className="user-chip">{user?.username} ({isAdmin ? 'ADMIN' : 'USER'})</span>

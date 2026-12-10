@@ -12,6 +12,8 @@ import com.datatool.shared.dto.ReportResponse;
 import com.datatool.shared.enums.JobStatus;
 import com.datatool.shared.exception.BadRequestException;
 import com.datatool.shared.exception.ResourceNotFoundException;
+import com.datatool.shared.storage.StorageContext;
+import com.datatool.shared.storage.StorageService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,20 +29,20 @@ public class ReportService {
     private final InvalidRecordRepository invalidRecordRepository;
     private final GeneratedReportRepository reportRepository;
     private final ExcelReportService excelReportService;
-    private final SftpService sftpService;
+    private final StorageService storageService;
 
     public ReportService(DataProcessingJobRepository jobRepository,
                          ProcessedRecordRepository processedRecordRepository,
                          InvalidRecordRepository invalidRecordRepository,
                          GeneratedReportRepository reportRepository,
                          ExcelReportService excelReportService,
-                         SftpService sftpService) {
+                         StorageService storageService) {
         this.jobRepository = jobRepository;
         this.processedRecordRepository = processedRecordRepository;
         this.invalidRecordRepository = invalidRecordRepository;
         this.reportRepository = reportRepository;
         this.excelReportService = excelReportService;
-        this.sftpService = sftpService;
+        this.storageService = storageService;
     }
 
     public ReportResponse generate(String jobId, String username, boolean isAdmin) {
@@ -59,7 +61,8 @@ public class ReportService {
         byte[] xlsx = excelReportService.generate(job, valid, invalid);
         String filename = "report-" + job.getJobId() + "-"
                 + System.currentTimeMillis() + ".xlsx";
-        SftpService.UploadResult uploaded = sftpService.upload(xlsx, filename);
+        StorageService.UploadResult uploaded = storageService.upload(xlsx, filename,
+                StorageContext.report(username, job.getJobId()));
 
         DataProcessingJob jobReference = jobRepository.getReferenceById(job.getId());
         GeneratedReport saved = reportRepository.save(new GeneratedReport(
@@ -88,7 +91,7 @@ public class ReportService {
                 .orElseThrow(() ->
                         new ResourceNotFoundException("Report not found: " + reportId));
 
-        byte[] content = sftpService.download(
+        byte[] content = storageService.download(
                 report.getLocation(), report.getPath(), report.getFilename());
 
         return new DownloadedReport(report.getFilename(), content);

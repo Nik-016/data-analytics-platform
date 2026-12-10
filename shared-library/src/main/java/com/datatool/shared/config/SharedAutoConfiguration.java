@@ -1,6 +1,7 @@
 package com.datatool.shared.config;
 
 import com.datatool.shared.security.JwtProperties;
+import com.datatool.shared.storage.SftpProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 
@@ -15,6 +16,6 @@ import org.springframework.context.annotation.Configuration;
  * this class does.
  */
 @Configuration
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, SftpProperties.class})
 public class SharedAutoConfiguration {
 }

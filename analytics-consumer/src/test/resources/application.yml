@@ -26,3 +26,11 @@ app:
     async:
       # Run "async" dispatch synchronously in tests for deterministic behaviour.
       sync: true
+    # Fast polling/retry so tests don't wait on the (mocked) platform.
+    poll-interval-ms: 50
+    poll-timeout-ms: 3000
+    max-retries: 1
+    retry-backoff-ms: 10
+  sftp:
+    enabled: false
+    local-fallback-dir: /tmp/datatool-analytics-test

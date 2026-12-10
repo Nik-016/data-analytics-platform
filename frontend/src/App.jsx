@@ -7,6 +7,9 @@ import Register from './pages/Register'
 import Dashboard from './pages/Dashboard'
 import Jobs from './pages/Jobs'
 import JobDetail from './pages/JobDetail'
+import Analytics from './pages/Analytics'
+import AnalyticsJobDetail from './pages/AnalyticsJobDetail'
+import Reports from './pages/Reports'
 import Admin from './pages/Admin'
 
 // Route table.
@@ -30,6 +33,9 @@ export default function App() {
         <Route path="/" element={<Dashboard />} />
         <Route path="/jobs" element={<Jobs />} />
         <Route path="/jobs/:id" element={<JobDetail />} />
+        <Route path="/analytics" element={<Analytics />} />
+        <Route path="/analytics/:id" element={<AnalyticsJobDetail />} />
+        <Route path="/reports" element={<Reports />} />
         <Route
           path="/admin"
           element={

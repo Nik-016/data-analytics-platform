@@ -63,6 +63,15 @@ app:
     private-key-path: ${SFTP_PRIVATE_KEY_PATH:}
     base-dir: ${SFTP_BASE_DIR:/data-analytics/reports}
     local-fallback-dir: ${SFTP_LOCAL_FALLBACK_DIR:/tmp/datatool-reports}
+    # Host-key verification: "no" (dev/insecure), "strict" (prod; needs known-hosts-path),
+    # or "accept-new". Never use "no" against an untrusted network.
+    host-key-verification: ${SFTP_HOST_KEY_VERIFICATION:no}
+    known-hosts-path: ${SFTP_KNOWN_HOSTS_PATH:}
+    # Retries on transient SFTP connection/transfer failures (auth/config errors are not retried).
+    max-attempts: ${SFTP_MAX_ATTEMPTS:3}
+    backoff-ms: ${SFTP_BACKOFF_MS:500}
+    connect-timeout: ${SFTP_CONNECT_TIMEOUT:10000}
+    session-timeout: ${SFTP_SESSION_TIMEOUT:10000}
 
 management:
   endpoints:

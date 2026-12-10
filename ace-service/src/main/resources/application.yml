@@ -23,10 +23,16 @@ app:
   ace:
     # mock=true (default) simulates a calculation-pipeline run without an ACE backend.
     # Set mock=false + baseUrl/token to call the real ACE REST API.
+    # NOTE: no actual ACE backend is deployed in this environment -> live integration not configured.
     mock: ${ACE_MOCK:true}
     base-url: ${ACE_BASE_URL:http://localhost:9009}
+    api-version: ${ACE_API_VERSION:v1}
     token: ${ACE_TOKEN:}
     model: ${ACE_MODEL:default}
+    connect-timeout-ms: ${ACE_CONNECT_TIMEOUT_MS:10000}
+    read-timeout-ms: ${ACE_READ_TIMEOUT_MS:60000}
+    poll-interval-ms: ${ACE_POLL_INTERVAL_MS:2000}
+    poll-timeout-ms: ${ACE_POLL_TIMEOUT_MS:120000}
 
 management:
   endpoints:

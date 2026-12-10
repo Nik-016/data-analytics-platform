@@ -1,0 +1,46 @@
+{
+  "name": "sales-config",
+  "description": "Sample Phase 2 configuration for samples/sales.csv: maps the sales fields and validates quantity (integer), unit_price/total_amount (decimal) and sale_date (ISO date yyyy-MM-dd).",
+  "definition": {
+    "requiredColumns": [
+      "region",
+      "product",
+      "category",
+      "quantity",
+      "unit_price",
+      "total_amount",
+      "sale_date",
+      "customer"
+    ],
+    "columnMappings": {
+      "region": "region",
+      "product": "product",
+      "category": "category",
+      "quantity": "quantity",
+      "unit_price": "unitPrice",
+      "total_amount": "totalAmount",
+      "sale_date": "saleDate",
+      "customer": "customer"
+    },
+    "validations": [
+      { "column": "region", "type": "NOT_BLANK" },
+      { "column": "product", "type": "NOT_BLANK" },
+      { "column": "category", "type": "NOT_BLANK" },
+      { "column": "quantity", "type": "INTEGER", "min": 0 },
+      { "column": "unitPrice", "type": "DECIMAL", "min": 0 },
+      { "column": "totalAmount", "type": "DECIMAL", "min": 0 },
+      { "column": "saleDate", "type": "DATE", "pattern": "yyyy-MM-dd" },
+      { "column": "customer", "type": "NOT_BLANK" }
+    ],
+    "outputColumns": [
+      "region",
+      "product",
+      "category",
+      "quantity",
+      "unitPrice",
+      "totalAmount",
+      "saleDate",
+      "customer"
+    ]
+  }
+}

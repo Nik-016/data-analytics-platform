@@ -195,6 +195,51 @@ class DataProcessingIntegrationTest {
                 .andExpect(status().isOk());
     }
 
+    @Test
+    void salesCsvWithDateValidationProcessesMixedValidAndInvalidRows() throws Exception {
+        String salesConfig =
+                "{\"requiredColumns\":[\"region\",\"product\",\"category\",\"quantity\","
+                        + "\"unit_price\",\"total_amount\",\"sale_date\",\"customer\"],"
+                        + "\"columnMappings\":{\"region\":\"region\",\"product\":\"product\","
+                        + "\"category\":\"category\",\"quantity\":\"quantity\","
+                        + "\"unit_price\":\"unitPrice\",\"total_amount\":\"totalAmount\","
+                        + "\"sale_date\":\"saleDate\",\"customer\":\"customer\"},"
+                        + "\"validations\":[{\"column\":\"region\",\"type\":\"NOT_BLANK\"},"
+                        + "{\"column\":\"quantity\",\"type\":\"INTEGER\",\"min\":0},"
+                        + "{\"column\":\"unitPrice\",\"type\":\"DECIMAL\",\"min\":0},"
+                        + "{\"column\":\"totalAmount\",\"type\":\"DECIMAL\",\"min\":0},"
+                        + "{\"column\":\"saleDate\",\"type\":\"DATE\",\"pattern\":\"yyyy-MM-dd\"},"
+                        + "{\"column\":\"customer\",\"type\":\"NOT_BLANK\"}],"
+                        + "\"outputColumns\":[\"region\",\"product\",\"category\",\"quantity\","
+                        + "\"unitPrice\",\"totalAmount\",\"saleDate\",\"customer\"]}";
+
+        String sales = "region,product,category,quantity,unit_price,total_amount,sale_date,customer\n"
+                + "North,Widget,Tools,5,9.99,49.95,2024-03-01,Alice\n"      // valid
+                + "South,Gadget,Gear,notanint,12.50,25.00,2024-03-02,Bob\n"  // invalid quantity
+                + "East,Doohickey,Misc,3,abc,9.00,2024-03-03,Carol\n"       // invalid unit price
+                + "West,Thing,Tools,2,5.00,10.00,03-15-2024,Dave\n"         // invalid date (format)
+                + "North,Widget,Tools,1,4.00,4.00,2024-03-05,Eve\n";        // valid
+
+        MvcResult uploadResult = mvc.perform(multipart("/api/data/uploads")
+                        .file(csvFile("sales.csv", sales))
+                        .param("config", salesConfig)
+                        .header("Authorization", "Bearer " + token("alice", List.of("USER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("COMPLETED"))
+                .andExpect(jsonPath("$.totalRecords").value(5))
+                .andExpect(jsonPath("$.validRecords").value(2))
+                .andExpect(jsonPath("$.invalidRecords").value(3))
+                .andReturn();
+
+        String jobId = jsonString(uploadResult, "$.jobId");
+
+        // job detail exposes the three invalid rows (number + date errors)
+        mvc.perform(get("/api/data/jobs/" + jobId)
+                        .header("Authorization", "Bearer " + token("alice", List.of("USER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.invalidRows", org.hamcrest.Matchers.hasSize(3)));
+    }
+
     // ---------- helpers ----------
 
     private MockMultipartFile csvFile(String name, String content) {
