@@ -1,14 +1,14 @@
 package com.datatool.tableauservice.web;
 
 import com.datatool.shared.dto.CreateIntegrationJobRequest;
+import com.datatool.shared.dto.ExecutionResult;
 import com.datatool.shared.dto.IntegrationResult;
-import com.datatool.tableauservice.dto.TableauResult;
 import com.datatool.tableauservice.service.TableauAdapter;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -17,21 +17,20 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Map;
 
 /**
- * Tableau integration endpoints.
- * <ul>
- *   <li>{@code POST /api/tableau/jobs} — legacy synchronous push-by-id (Phase 4).</li>
- *   <li>{@code POST /api/tableau/dashboards} — submit the processed Excel + publish
- *       (refresh the configured datasource + retrieve the dashboard URL).</li>
- *   <li>{@code GET /api/tableau/dashboards/{id}/status} — poll publish/refresh state.</li>
- *   <li>{@code GET /api/tableau/dashboards/{id}/url} — the actual dashboard view URL
- *       (404 until it is available).</li>
- * </ul>
+ * Tableau integration endpoints. {@code POST /api/tableau/jobs} is the Phase 4
+ * push-by-ID endpoint. {@code POST /api/tableau/executions} is the file-based
+ * execution endpoint used by the Analytics Consumer: it accepts the exported
+ * dataset as a multipart file and returns a REAL analysis output (mock mode,
+ * flagged) or an honest error (real mode unconfigured).
  */
 @RestController
 @RequestMapping("/api/tableau")
 public class TableauIntegrationController {
+
+    private static final MediaType CSV = MediaType.parseMediaType("text/csv");
 
     private final TableauAdapter adapter;
 
@@ -45,22 +44,32 @@ public class TableauIntegrationController {
         return adapter.push(request.targetDataJobId(), authentication.getName());
     }
 
-    @PostMapping(value = "/dashboards", consumes = org.springframework.http.MediaType.MULTIPART_FORM_DATA_VALUE)
-    public TableauResult publish(@RequestParam("file") MultipartFile file,
-                                 @RequestParam("targetDataJobId") String targetDataJobId,
-                                 Authentication authentication) throws IOException {
-        return adapter.publishDashboard(file.getBytes(), file.getOriginalFilename(),
-                targetDataJobId, authentication.getName());
-    }
+    @PostMapping(value = "/executions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<byte[]> execute(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("targetDataJobId") String targetDataJobId,
+            @RequestParam(value = "totalRecords", required = false, defaultValue = "-1") int totalRecords,
+            @RequestParam(value = "validRecords", required = false, defaultValue = "-1") int validRecords,
+            @RequestParam(value = "invalidRecords", required = false, defaultValue = "-1") int invalidRecords,
+            Authentication authentication) throws IOException {
 
-    @GetMapping("/dashboards/{id}/status")
-    public TableauResult status(@PathVariable("id") String executionId) {
-        return adapter.poll(executionId);
-    }
+        ExecutionResult result = adapter.execute(
+                file.getBytes(), file.getOriginalFilename(),
+                targetDataJobId, authentication.getName(),
+                totalRecords, validRecords, invalidRecords);
 
-    @GetMapping("/dashboards/{id}/url")
-    public ResponseEntity<String> url(@PathVariable("id") String executionId) {
-        String viewUrl = adapter.retrieveDashboardUrl(executionId);
-        return viewUrl == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(viewUrl);
+        HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(CSV);
+        headers.set("X-Platform", "tableau");
+        headers.set("X-Resource-Id", result.resourceId());
+        headers.set("X-Mock", String.valueOf(result.mock()));
+        headers.set("X-Output-Filename", result.outputFilename());
+        if (result.resourceUrl() != null) {
+            headers.set("X-Resource-Url", result.resourceUrl());
+        }
+        headers.set("X-Summary", result.summary());
+        headers.setContentLength(result.output().length);
+
+        return ResponseEntity.ok().headers(headers).body(result.output());
     }
 }

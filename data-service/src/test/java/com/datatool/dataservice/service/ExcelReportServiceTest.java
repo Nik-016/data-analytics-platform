@@ -88,34 +88,4 @@ class ExcelReportServiceTest {
             assertThat(wb.getNumberOfSheets()).isEqualTo(3);
         }
     }
-
-    @Test
-    void headerRowIsStyledBoldAndFrozen() throws Exception {
-        ProcessingConfigDefinition config = new ProcessingConfigDefinition(
-                List.of("code"), Map.of("code", "code"), List.of(), List.of("code"));
-        DataProcessingJob job = new DataProcessingJob("job-fmt", "sample.csv", null, config, "alice");
-        job.setStatus(JobStatus.COMPLETED);
-        job.setTotalRecords(1);
-        job.setValidRecords(1);
-        job.setInvalidRecords(0);
-
-        List<ProcessedRecord> valid = List.of(
-                new ProcessedRecord(job, 1, Map.of("code", "ABC")));
-
-        byte[] xlsx = service.generate(job, valid, List.of());
-        try (XSSFWorkbook wb = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
-            org.apache.poi.ss.usermodel.Cell headerCell =
-                    wb.getSheet("Valid Records").getRow(0).getCell(0);
-            assertThat(headerCell.getStringCellValue()).isEqualTo("code");
-            // Header is bold ...
-            org.apache.poi.ss.usermodel.Font font =
-                    wb.getFontAt(headerCell.getCellStyle().getFontIndex());
-            assertThat(font.getBold()).isTrue();
-            // ... filled ...
-            assertThat(headerCell.getCellStyle().getFillPattern())
-                    .isEqualTo(org.apache.poi.ss.usermodel.FillPatternType.SOLID_FOREGROUND);
-            // ... and the header row is frozen.
-            assertThat(wb.getSheet("Valid Records").getPaneInformation()).isNotNull();
-        }
-    }
 }

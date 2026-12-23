@@ -51,7 +51,7 @@ app:
     upload:
       # Application-level validation (in addition to Spring's multipart backstop).
       max-file-size: ${DATA_UPLOAD_MAX_FILE_SIZE:10MB}
-      allowed-extensions: ${DATA_UPLOAD_ALLOWED_EXTENSIONS:csv}
+      allowed-extensions: ${DATA_UPLOAD_ALLOWED_EXTENSIONS:csv,xlsx}
   sftp:
     # Disabled by default -> generated reports are written to the local fallback
     # directory. Enable and configure credentials to upload to a real SFTP server.
@@ -63,15 +63,12 @@ app:
     private-key-path: ${SFTP_PRIVATE_KEY_PATH:}
     base-dir: ${SFTP_BASE_DIR:/data-analytics/reports}
     local-fallback-dir: ${SFTP_LOCAL_FALLBACK_DIR:/tmp/datatool-reports}
-    # Host-key verification: "no" (dev/insecure), "strict" (prod; needs known-hosts-path),
-    # or "accept-new". Never use "no" against an untrusted network.
-    host-key-verification: ${SFTP_HOST_KEY_VERIFICATION:no}
-    known-hosts-path: ${SFTP_KNOWN_HOSTS_PATH:}
-    # Retries on transient SFTP connection/transfer failures (auth/config errors are not retried).
-    max-attempts: ${SFTP_MAX_ATTEMPTS:3}
-    backoff-ms: ${SFTP_BACKOFF_MS:500}
-    connect-timeout: ${SFTP_CONNECT_TIMEOUT:10000}
-    session-timeout: ${SFTP_SESSION_TIMEOUT:10000}
+    # Host-key verification is ON by default when SFTP is enabled. Point
+    # SFTP_KNOWN_HOSTS at an OpenSSH known_hosts file that contains the server.
+    # Only set SFTP_STRICT_HOST_KEY_CHECKING=false for throw-away dev servers.
+    strict-host-key-checking: ${SFTP_STRICT_HOST_KEY_CHECKING:true}
+    known-hosts-path: ${SFTP_KNOWN_HOSTS:}
+    connect-timeout-ms: ${SFTP_CONNECT_TIMEOUT_MS:10000}
 
 management:
   endpoints:

@@ -21,27 +21,13 @@ app:
     issuer: ${JWT_ISSUER:data-analytics-tool}
     key-size: ${JWT_KEY_SIZE:2048}
   tableau:
-    # mock=true (default) simulates publishing without a Tableau site.
-    # Set mock=false + tokenName/tokenSecret/workbookId/datasourceId to call the real Tableau REST API.
+    # mock=true (default) simulates datasource publishing without a Tableau site.
+    # Set mock=false + baseUrl/site/token to call the real Tableau REST API.
     mock: ${TABLEAU_MOCK:true}
     base-url: ${TABLEAU_BASE_URL:https://10ay.online.tableau.com}
-    api-version: ${TABLEAU_API_VERSION:3.21}
-    content-url: ${TABLEAU_CONTENT_URL:}        # site content url for sign-in (e.g. myteam)
-    site-id: ${TABLEAU_SITE_ID:}                # site LUID (optional; obtained from sign-in)
-    project-id: ${TABLEAU_PROJECT_ID:}
-    workbook-id: ${TABLEAU_WORKBOOK_ID:}        # pre-published dashboard template LUID
-    datasource-id: ${TABLEAU_DATASOURCE_ID:}    # configured published datasource LUID to refresh
-    view-id: ${TABLEAU_VIEW_ID:}                # specific view LUID (optional; first view if blank)
-    token-name: ${TABLEAU_TOKEN_NAME:}          # Personal Access Token name
-    token-secret: ${TABLEAU_TOKEN_SECRET:}      # Personal Access Token secret
-    token: ${TABLEAU_TOKEN:}                    # legacy X-Tableau-Auth (Phase 4 push)
-    connect-timeout-ms: ${TABLEAU_CONNECT_TIMEOUT_MS:10000}
-    read-timeout-ms: ${TABLEAU_READ_TIMEOUT_MS:60000}
-  sftp:
-    # Tableau reads input from shared storage. LOCAL fallback by default.
-    enabled: ${SFTP_ENABLED:false}
-    local-fallback-dir: ${SFTP_LOCAL_FALLBACK_DIR:/tmp/datatool-tableau}
-    host-key-verification: ${SFTP_HOST_KEY_VERIFICATION:no}
+    site: ${TABLEAU_SITE:default}
+    token: ${TABLEAU_TOKEN:}
+    content-url: ${TABLEAU_CONTENT_URL:}
 
 management:
   endpoints:

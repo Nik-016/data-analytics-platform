@@ -1,38 +1,76 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { useState } from 'react'
+import { NavLink, Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 
-// Top navigation + page outlet. Shown on every authenticated page.
+const NAV = [
+  { to: '/', label: 'Dashboard', icon: '📊', end: true },
+  { to: '/upload', label: 'Upload Dataset', icon: '⬆️' },
+  { to: '/jobs', label: 'Datasets', icon: '🗂️' },
+  { to: '/analytics', label: 'Analytics', icon: '⚡' },
+  { to: '/reports', label: 'Reports', icon: '📄' },
+]
+
+const TITLES = {
+  '/': 'Dashboard', '/upload': 'Upload Dataset', '/jobs': 'Datasets',
+  '/analytics': 'Analytics', '/reports': 'Reports', '/admin': 'Administration',
+}
+
 export default function Layout() {
   const { user, logout, isAdmin } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const [open, setOpen] = useState(false)
 
-  const handleLogout = () => {
-    logout()
-    navigate('/login')
-  }
+  const handleLogout = () => { logout(); navigate('/login') }
+  const title = TITLES[location.pathname] || (location.pathname.startsWith('/jobs/') ? 'Dataset Detail'
+    : location.pathname.startsWith('/analytics/') ? 'Analytics Job' : 'Data Analytics Platform')
+
+  const initials = (user?.username || '?').slice(0, 2).toUpperCase()
 
   return (
-    <>
-      <div className="navbar">
-        <div className="brand">Data Analytics Platform</div>
-        <button className="nav-toggle" aria-label="Toggle navigation" onClick={(e) => {
-          const nav = e.currentTarget.parentElement.querySelector('nav')
-          nav.classList.toggle('open')
-        }}>☰</button>
-        <div className="spacer" />
+    <div className="app-shell">
+      <aside className={`sidebar ${open ? 'open' : ''}`}>
+        <div className="brand">
+          <div className="logo">◆</div>
+          <div>Data Analytics<br /><span style={{ fontWeight: 400, fontSize: 11, opacity: .7 }}>Integrated Platform</span></div>
+        </div>
         <nav>
-          <NavLink to="/" end>Dashboard</NavLink>
-          <NavLink to="/jobs">Jobs</NavLink>
-          <NavLink to="/analytics">Analytics</NavLink>
-          <NavLink to="/reports">Reports</NavLink>
-          {isAdmin && <NavLink to="/admin">Admin</NavLink>}
+          {NAV.map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end}
+              onClick={() => setOpen(false)}>
+              <span className="icon">{n.icon}</span> {n.label}
+            </NavLink>
+          ))}
+          {isAdmin && (
+            <NavLink to="/admin" onClick={() => setOpen(false)}>
+              <span className="icon">🛡️</span> Administration
+            </NavLink>
+          )}
         </nav>
-        <span className="user-chip">{user?.username} ({isAdmin ? 'ADMIN' : 'USER'})</span>
-        <button className="btn ghost" onClick={handleLogout}>Logout</button>
+        <div className="user-box">
+          <div className="avatar">{initials}</div>
+          <div className="meta">
+            <div className="name">{user?.username}</div>
+            <div className="role">{isAdmin ? 'Admin' : 'User'}</div>
+          </div>
+          <button className="btn ghost sm" onClick={handleLogout} title="Sign out">⎋</button>
+        </div>
+      </aside>
+
+      <div className="main">
+        <header className="topbar">
+          <button className="mobile-toggle" onClick={() => setOpen(!open)}>☰</button>
+          <div className="page-title">{title}</div>
+          <div className="spacer" />
+          <div className="quick">
+            <NavLink to="/upload" className="btn sm">⬆️ Upload</NavLink>
+            <NavLink to="/analytics" className="btn ghost sm">⚡ New Analysis</NavLink>
+          </div>
+        </header>
+        <main className="content">
+          <Outlet />
+        </main>
       </div>
-      <div className="container">
-        <Outlet />
-      </div>
-    </>
+    </div>
   )
 }

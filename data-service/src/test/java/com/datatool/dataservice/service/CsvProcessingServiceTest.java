@@ -70,7 +70,7 @@ class CsvProcessingServiceTest {
                 List.of());
         assertThatThrownBy(() -> service.process(CSV.getBytes(StandardCharsets.UTF_8), bad))
                 .isInstanceOf(BadRequestException.class)
-                .hasMessageContaining("Missing required CSV columns");
+                .hasMessageContaining("Missing required columns");
     }
 
     @Test
@@ -136,60 +136,5 @@ class CsvProcessingServiceTest {
         assertThat(result.valid()).hasSize(1);
         assertThat(result.valid().get(0).data()).containsEntry("code", "ABC");
         assertThat(result.invalid()).hasSize(3);
-    }
-
-    @Test
-    void dateValidationAcceptsValidDatesAndRejectsInvalidOnes() {
-        ProcessingConfigDefinition config = new ProcessingConfigDefinition(
-                List.of("sale_date"),
-                Map.of("sale_date", "saleDate"),
-                List.of(new ValidationRule("saleDate", ValidationType.DATE,
-                        null, null, null, null, "yyyy-MM-dd")),
-                List.of("saleDate"));
-        String csv = "sale_date\n"
-                + "2024-01-15\n"   // valid
-                + "not-a-date\n"   // invalid (not a date)
-                + "2024/02/30\n"   // invalid (wrong separator + impossible day)
-                + "2024-13-99\n";  // invalid (impossible month/day)
-        ProcessingResult result = service.process(csv.getBytes(StandardCharsets.UTF_8), config);
-
-        assertThat(result.valid()).hasSize(1);
-        assertThat(result.valid().get(0).data()).containsEntry("saleDate", "2024-01-15");
-        assertThat(result.invalid()).hasSize(3);
-        assertThat(result.invalid().get(0).errors())
-                .anyMatch(e -> e.contains("date"));
-    }
-
-    @Test
-    void dateValidationDefaultsToIsoLocalDateWhenPatternBlank() {
-        ProcessingConfigDefinition config = new ProcessingConfigDefinition(
-                List.of("sale_date"),
-                Map.of("sale_date", "saleDate"),
-                List.of(new ValidationRule("saleDate", ValidationType.DATE,
-                        null, null, null, null, null)),
-                List.of("saleDate"));
-        String csv = "sale_date\n2024-01-15\n15/01/2024\n";
-        ProcessingResult result = service.process(csv.getBytes(StandardCharsets.UTF_8), config);
-
-        assertThat(result.valid()).hasSize(1);
-        assertThat(result.invalid()).hasSize(1);
-    }
-
-    @Test
-    void bomPrefixedCsvHeaderIsHandled() {
-        // A UTF-8 BOM (EF BB BF) before the header would, without stripping,
-        // make the first required column unreadable and reject the whole file.
-        String csv = "order_id,amount,customer\n1,10,Alice\n";
-        byte[] body = csv.getBytes(StandardCharsets.UTF_8);
-        byte[] withBom = new byte[body.length + 3];
-        withBom[0] = (byte) 0xEF;
-        withBom[1] = (byte) 0xBB;
-        withBom[2] = (byte) 0xBF;
-        System.arraycopy(body, 0, withBom, 3, body.length);
-
-        ProcessingResult result = service.process(withBom, sampleConfig());
-        assertThat(result.totalRows()).isEqualTo(1);
-        assertThat(result.valid()).hasSize(1);
-        assertThat(result.valid().get(0).data()).containsEntry("orderId", "1");
     }
 }

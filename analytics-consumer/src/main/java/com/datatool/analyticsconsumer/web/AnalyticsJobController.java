@@ -3,7 +3,6 @@ package com.datatool.analyticsconsumer.web;
 import com.datatool.analyticsconsumer.dto.AnalyticsJobResponse;
 import com.datatool.analyticsconsumer.dto.CreateAnalyticsJobRequest;
 import com.datatool.analyticsconsumer.service.AnalyticsJobService;
-import com.datatool.analyticsconsumer.service.AnalyticsJobService.ReportDownload;
 import com.datatool.shared.security.SecurityConstants;
 import jakarta.validation.Valid;
 import org.springframework.http.ContentDisposition;
@@ -25,10 +24,9 @@ import java.security.Principal;
 import java.util.List;
 
 /**
- * Analytics job endpoints. Creating a job returns 202 (Accepted) with the job in
- * QUEUED state; the client polls {@code GET /jobs/{jobId}} until the status
- * reaches a terminal state. {@code GET /jobs/{jobId}/output/download} streams
- * the stored platform output file for a completed job (owner-scoped).
+ * Analytics job endpoints (Phase 3). Creating a job returns 202 (Accepted) with
+ * the job in QUEUED state; the client polls {@code GET /jobs/{jobId}} until the
+ * status reaches COMPLETED or FAILED.
  */
 @RestController
 @RequestMapping("/api/analytics")
@@ -58,16 +56,31 @@ public class AnalyticsJobController {
         return analyticsJobService.get(jobId, authentication.getName(), isAdmin(authentication));
     }
 
+    /**
+     * Owner-scoped download of a completed analytics job's output file. The
+     * output is the Excel report for {@code GENERATE_REPORT} jobs, or the
+     * platform analysis output (CSV, mock-flagged) for {@code PUSH_TO_*} jobs.
+     * Returns 404 when the job has no stored output file (e.g. a platform that
+     * returned only a resource URL).
+     */
     @GetMapping("/jobs/{jobId}/output/download")
-    public ResponseEntity<byte[]> downloadOutput(@PathVariable String jobId, Authentication authentication) {
-        ReportDownload download = analyticsJobService.downloadOutput(
+    public ResponseEntity<byte[]> downloadOutput(
+            @PathVariable String jobId, Authentication authentication) {
+        AnalyticsJobService.DownloadedOutput out = analyticsJobService.downloadOutput(
                 jobId, authentication.getName(), isAdmin(authentication));
+
+        MediaType type = out.filename().toLowerCase().endsWith(".xlsx")
+                ? MediaType.parseMediaType(
+                        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+                : MediaType.parseMediaType("text/csv");
+
         HttpHeaders headers = new HttpHeaders();
+        headers.setContentType(type);
         headers.setContentDisposition(ContentDisposition.attachment()
-                .filename(download.filename(), StandardCharsets.UTF_8).build());
-        headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
-        headers.setContentLength(download.content().length);
-        return ResponseEntity.ok().headers(headers).body(download.content());
+                .filename(out.filename(), StandardCharsets.UTF_8).build());
+        headers.setContentLength(out.content().length);
+
+        return ResponseEntity.ok().headers(headers).body(out.content());
     }
 
     private boolean isAdmin(Authentication authentication) {

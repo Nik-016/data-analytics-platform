@@ -17,7 +17,7 @@ public class DataProcessingProperties {
     private DataSize maxFileSize = DataSize.ofMegabytes(10);
 
     /** Lower-cased at check time, so values here may be any case. */
-    private List<String> allowedExtensions = List.of("csv");
+    private List<String> allowedExtensions = List.of("csv", "xlsx");
 
     public DataSize getMaxFileSize() { return maxFileSize; }
     public void setMaxFileSize(DataSize maxFileSize) { this.maxFileSize = maxFileSize; }

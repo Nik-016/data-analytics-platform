@@ -21,26 +21,13 @@ app:
     issuer: ${JWT_ISSUER:data-analytics-tool}
     key-size: ${JWT_KEY_SIZE:2048}
   powerbi:
-    # mock=true (default) simulates the publish without Entra ID credentials.
-    # Set mock=false + tenantId/clientId/clientSecret/workspaceId/reportId to call the real Power BI REST API.
+    # mock=true (default) simulates the push without Azure AD credentials.
+    # Set mock=false + token/baseUrl to call the real Power BI REST API.
     mock: ${POWERBI_MOCK:true}
     base-url: ${POWERBI_BASE_URL:https://api.powerbi.com}
-    login-url: ${POWERBI_LOGIN_URL:https://login.microsoftonline.com}
-    tenant-id: ${POWERBI_TENANT_ID:}
-    client-id: ${POWERBI_CLIENT_ID:}
-    client-secret: ${POWERBI_CLIENT_SECRET:}
-    workspace-id: ${POWERBI_WORKSPACE_ID:}     # Power BI workspace (group) id
-    workspace: ${POWERBI_WORKSPACE:}            # legacy (Phase 4 push)
-    dataset-id: ${POWERBI_DATASET_ID:}          # semantic model/dataset id to refresh
-    table-name: ${POWERBI_TABLE_NAME:}          # table name for push datasets (optional)
-    report-id: ${POWERBI_REPORT_ID:}            # configured report id whose URL is retrieved
-    export-enabled: ${POWERBI_EXPORT_ENABLED:false}  # PDF export (requires Premium/PPU)
-    refresh-timeout-ms: ${POWERBI_REFRESH_TIMEOUT_MS:60000}
-    export-timeout-ms: ${POWERBI_EXPORT_TIMEOUT_MS:120000}
-    connect-timeout-ms: ${POWERBI_CONNECT_TIMEOUT_MS:10000}
-    read-timeout-ms: ${POWERBI_READ_TIMEOUT_MS:60000}
-    publish-path: ${POWERBI_PUBLISH_PATH:/v1.0/myorg/datasets}  # legacy (Phase 4 push)
-    token: ${POWERBI_TOKEN:}                    # legacy bearer token (Phase 4 push)
+    publish-path: ${POWERBI_PUBLISH_PATH:/v1.0/myorg/datasets}
+    token: ${POWERBI_TOKEN:}
+    workspace: ${POWERBI_WORKSPACE:}
 
 management:
   endpoints:

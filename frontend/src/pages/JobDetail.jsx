@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import client from '../api/client'
+import { getDataJob, generateReport, listReports, downloadReport } from '../api/api'
+import { Card, Badge, Empty, Spinner, Alert } from '../components/ui'
 
 export default function JobDetail() {
   const { id } = useParams()
@@ -8,23 +9,14 @@ export default function JobDetail() {
   const [reports, setReports] = useState([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
+  const [note, setNote] = useState('')
 
   const load = useCallback(async () => {
     try {
-      const { data } = await client.get(`/api/data/jobs/${id}`)
-      setJob(data)
-      setError('')
-      if (data.status === 'COMPLETED') {
-        try {
-          const { data: reps } = await client.get(`/api/data/jobs/${id}/reports`)
-          setReports(reps)
-        } catch {
-          setReports([])
-        }
-      }
+      const [j, r] = await Promise.all([getDataJob(id), listReports(id).catch(() => [])])
+      setJob(j); setReports(r); setError('')
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to load job')
+      setError(err.response?.data?.error || 'Failed to load dataset')
     }
   }, [id])
 
@@ -34,161 +26,133 @@ export default function JobDetail() {
     return () => clearInterval(t)
   }, [load])
 
-  const downloadReport = async (reportId, filename) => {
+  const handleGenerate = async () => {
+    setBusy(true); setNote('')
     try {
-      const res = await client.get(
-        `/api/data/jobs/${id}/reports/${reportId}/download`,
-        { responseType: 'blob' }
-      )
-      const url = URL.createObjectURL(res.data)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = filename || 'processed.xlsx'
-      a.click()
-      URL.revokeObjectURL(url)
-    } catch (err) {
-      setMsg(err.response?.data?.error || 'Download failed')
-    }
-  }
-
-  const generateReport = async () => {
-    setBusy(true)
-    setMsg('')
-    try {
-      await client.post(`/api/data/jobs/${id}/reports`)
-      setMsg('Excel report generated.')
+      await generateReport(id)
+      setNote('Excel report generated and stored.')
       await load()
     } catch (err) {
-      setMsg(err.response?.data?.error || 'Generation failed')
-    } finally {
-      setBusy(false)
-    }
+      setNote('')
+      setError(err.response?.data?.message || err.response?.data?.error || 'Could not generate report')
+    } finally { setBusy(false) }
   }
 
-  if (error) {
-    return (
-      <div className="card">
-        <div className="error">{error}</div>
-        <Link to="/jobs">&larr; Back</Link>
-      </div>
-    )
+  const handleDownload = (report) => {
+    downloadReport(id, report.id, report.filename)
   }
 
-  if (!job) {
-    return <div className="card"><div className="empty">Loading...</div></div>
-  }
+  if (error && !job) return <Card><div className="error">{error}</div><div className="mt"><Link to="/jobs">← All datasets</Link></div></Card>
+  if (!job) return <div className="loading-center"><Spinner lg /></div>
 
-  const completed = job.status === 'COMPLETED'
-  const records = job.sampleValidRecords || []
+  const invalidRows = job.invalidRows || []
+  const sample = job.sampleValidRecords || []
+  const sampleCols = sample.length ? Object.keys(sample[0].data || sample[0]) : []
 
   return (
-    <div className="card">
-      <h2>
-        Job #{job.jobId}{' '}
-        <span className={`badge ${job.status}`}>{job.status}</span>
-      </h2>
-
-      <dl className="kv">
-        <dt>File</dt>
-        <dd>{job.originalFilename || '—'}</dd>
-
-        <dt>Uploaded by</dt>
-        <dd>{job.ownerUsername || '—'}</dd>
-
-        <dt>Total records</dt>
-        <dd>{job.totalRecords ?? 0}</dd>
-
-        <dt>Valid records</dt>
-        <dd>{job.validRecords ?? 0}</dd>
-
-        <dt>Invalid records</dt>
-        <dd>{job.invalidRecords ?? 0}</dd>
-
-        <dt>Uploaded at</dt>
-        <dd>{job.createdAt ? new Date(job.createdAt).toLocaleString() : '—'}</dd>
-
-        <dt>Completed at</dt>
-        <dd>{job.completedAt ? new Date(job.completedAt).toLocaleString() : '—'}</dd>
-
-        <dt>Error</dt>
-        <dd>{job.errorMessage || '—'}</dd>
-      </dl>
-
-      {completed && (
-        <div className="row" style={{ gap: 8, flexWrap: 'wrap', marginTop: 12, marginBottom: 12 }}>
-          <Link className="btn" to={`/analytics?jobId=${job.jobId}`}>Send to analytics →</Link>
-          <button className="btn ghost" onClick={generateReport} disabled={busy}>
-            {busy ? 'Generating…' : 'Generate Excel report'}
+    <>
+      <div className="between mb">
+        <Link to="/jobs" className="muted small">← All datasets</Link>
+        {job.status === 'COMPLETED' && (
+          <button className="btn" onClick={handleGenerate} disabled={busy}>
+            {busy ? 'Generating…' : '📑 Generate Excel report'}
           </button>
+        )}
+      </div>
+
+      <Card title={`Dataset · ${job.originalFilename || 'untitled'}`} sub={`Job #${job.jobId}`}>
+        <div className="between">
+          <div className="row">
+            <Badge status={job.status}>{job.status}</Badge>
+            <span className="muted small">Owner: {job.ownerUsername}</span>
+          </div>
         </div>
-      )}
+        <div className="stat-grid mt">
+          <StatMini label="Total" value={job.totalRecords ?? 0} />
+          <StatMini label="Valid" value={job.validRecords ?? 0} variant="ok" />
+          <StatMini label="Invalid" value={job.invalidRecords ?? 0} variant={job.invalidRecords > 0 ? 'warn' : 'accent'} />
+        </div>
+        <div className="kv mt">
+          <dt>Uploaded</dt><dd>{job.createdAt ? new Date(job.createdAt).toLocaleString() : '—'}</dd>
+          <dt>Completed</dt><dd>{job.completedAt ? new Date(job.completedAt).toLocaleString() : '—'}</dd>
+          {job.errorMessage && <><dt>Error</dt><dd className="error">{job.errorMessage}</dd></>}
+        </div>
+        {note && <Alert kind="ok">{note}</Alert>}
+        {error && <Alert kind="err">{error}</Alert>}
+      </Card>
 
-      {msg && <div className="hint">{msg}</div>}
-
-      {reports.length > 0 && (
-        <>
-          <h3>Processed Excel reports</h3>
+      {invalidRows.length > 0 && (
+        <Card title="Validation errors" sub={`${invalidRows.length} row(s) failed validation`}>
           <div className="table-wrap">
             <table>
-              <thead>
-                <tr><th>File</th><th>Valid</th><th>Invalid</th><th>Size</th><th>Date</th><th>Action</th></tr>
-              </thead>
+              <thead><tr><th>Row</th><th>Errors</th></tr></thead>
               <tbody>
-                {reports.map((r) => (
-                  <tr key={r.id}>
-                    <td>{r.filename}</td>
-                    <td>{r.validRecordCount}</td>
-                    <td>{r.invalidRecordCount}</td>
-                    <td>{Math.round((r.fileSize || 0) / 1024)} KB</td>
-                    <td>{r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'}</td>
+                {invalidRows.map((r, i) => (
+                  <tr key={i}>
+                    <td className="mono">{r.rowNumber}</td>
                     <td>
-                      <button className="btn ghost sm" onClick={() => downloadReport(r.id, r.filename)}>
-                        Download
-                      </button>
+                      <div className="tag-row">
+                        {(r.errors || []).map((e, j) => <span key={j} className="badge FAILED">{e}</span>)}
+                      </div>
+                      <div className="muted small mt" style={{ whiteSpace: 'pre-wrap' }}>
+                        Raw: {JSON.stringify(r.rawData)}
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </>
+        </Card>
       )}
 
-      <h3>Processing configuration</h3>
-      <pre className="code">{job.configSnapshot
-        ? JSON.stringify(job.configSnapshot, null, 2)
-        : 'No configuration snapshot available.'}</pre>
-
-      {records.length > 0 && (
-        <>
-          <h3>Processed records (sample)</h3>
+      {sample.length > 0 && (
+        <Card title="Sample valid records" sub="First 20 successfully transformed rows">
           <div className="table-wrap">
             <table>
-              <thead>
-                <tr>{Object.keys(records[0]).map((k) => <th key={k}>{k}</th>)}</tr>
-              </thead>
+              <thead><tr>{sampleCols.map((c, i) => <th key={i}>{c}</th>)}</tr></thead>
               <tbody>
-                {records.map((row, i) => (
-                  <tr key={i}>
-                    {Object.keys(records[0]).map((k) => <td key={k}>{String(row[k] ?? '')}</td>)}
+                {sample.map((r, i) => {
+                  const data = r.data || r
+                  return <tr key={i}>{sampleCols.map((c, j) => <td key={j}>{data[c] ?? ''}</td>)}</tr>
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
+      {reports.length > 0 && (
+        <Card title="Generated reports" sub="Excel workbooks produced from this dataset">
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>File</th><th>Location</th><th>Size</th><th>Created</th><th></th></tr></thead>
+              <tbody>
+                {reports.map((r) => (
+                  <tr key={r.id}>
+                    <td className="mono">{r.filename}</td>
+                    <td><Badge status={r.location === 'SFTP' ? 'REAL' : 'UPLOADED'}>{r.location}</Badge></td>
+                    <td>{(r.fileSize / 1024).toFixed(1)} KB</td>
+                    <td className="muted small">{r.createdAt ? new Date(r.createdAt).toLocaleString() : '—'}</td>
+                    <td><button className="btn ghost sm" onClick={() => handleDownload(r)}>⬇ Download</button></td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </>
+        </Card>
       )}
 
-      {job.invalidRows?.length > 0 && (
-        <>
-          <h3>Processing errors ({job.invalidRows.length} invalid rows)</h3>
-          <pre className="code">{JSON.stringify(job.invalidRows, null, 2)}</pre>
-        </>
-      )}
-
-      <div className="row" style={{ marginTop: 16 }}>
-        <Link to="/jobs">&larr; All jobs</Link>
-      </div>
-    </div>
+      <Card title="Run an analysis" sub="Dispatch this dataset to an analytics platform">
+        <div className="between">
+          <span className="muted small">Generate a report or push to KNIME / Power BI / Tableau / ACE.</span>
+          <Link to={`/analytics?job=${job.jobId}`} className="btn">⚡ Start analysis →</Link>
+        </div>
+      </Card>
+    </>
   )
+}
+
+function StatMini({ label, value, variant = 'accent' }) {
+  return <div className={`stat ${variant}`}><div className="label">{label}</div><div className="value">{value}</div></div>
 }

@@ -46,20 +46,6 @@ app:
       # sync=true runs "async" dispatch on the calling thread (tests only).
       sync: ${ANALYTICS_ASYNC_SYNC:false}
       pool-size: ${ANALYTICS_ASYNC_POOL_SIZE:2}
-    # Phase 4 orchestration tuning.
-    poll-interval-ms: ${ANALYTICS_POLL_INTERVAL_MS:2000}
-    poll-timeout-ms: ${ANALYTICS_POLL_TIMEOUT_MS:120000}
-    max-retries: ${ANALYTICS_MAX_RETRIES:2}
-    retry-backoff-ms: ${ANALYTICS_RETRY_BACKOFF_MS:500}
-  sftp:
-    # LOCAL fallback by default; enable + configure to store analytics output on SFTP.
-    enabled: ${SFTP_ENABLED:false}
-    local-fallback-dir: ${SFTP_LOCAL_FALLBACK_DIR:/tmp/datatool-analytics}
-    host-key-verification: ${SFTP_HOST_KEY_VERIFICATION:no}
-  # Per-platform live/configured flags for the platform-selection UI.
-  # Default empty -> all platforms shown as development / not configured (honest:
-  # every integration service runs in mock mode until real credentials are set).
-  platforms: ${APP_PLATFORMS:}
 
 management:
   endpoints:

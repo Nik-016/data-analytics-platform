@@ -18,9 +18,5 @@ public enum ValidationType {
     /** String length bounds (uses {@code minLength}/{@code maxLength}). */
     LENGTH,
     /** Value must match {@code pattern} (a Java regex). */
-    REGEX,
-    /** Value must parse as a date using {@code pattern} (a DateTimeFormatter
-     *  pattern such as {@code yyyy-MM-dd}); defaults to ISO local date
-     *  ({@code yyyy-MM-dd}) when {@code pattern} is blank. */
-    DATE
+    REGEX
 }
