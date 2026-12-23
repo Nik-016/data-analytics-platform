@@ -1,148 +1,121 @@
 # Architecture
 
-Data Automation and Integrated Analytics Tool (DAIA) — a Dockerized,
-JWT-secured microservices system that ingests CSV data, stores it in PostgreSQL,
-generates Apache POI Excel reports, and pushes datasets into KNIME / Power BI /
-Tableau / ACE integration platforms. A single-page dashboard talks to an API
-Gateway over REST.
+Data Automation and Integrated Analytics Platform — a Dockerized, JWT-secured
+Spring Boot microservices system that ingests CSV/Excel data, stores it in
+PostgreSQL, exports the dataset via SFTP (or local fallback), runs it through an
+analytics platform (KNIME / Power BI / Tableau / ACE, or a built-in Excel
+report), and serves a real, downloadable result through a React/Vite SPA.
 
 ---
 
 ## 1. Component view
 
 ```
-                      ┌──────────────────────┐
-                      │  frontend/index.html  │  (static, single-file dashboard)
-                      │  login · upload ·     │
-                      │  jobs · integrations   │
-                      └──────────┬───────────┘
-                                 │ HTTPS / REST  (CORS-enabled)
-                                 ▼
-                      ┌──────────────────────┐
-                      │     api-gateway       │  Spring Cloud Gateway (WebFlux)
-                      │  routes /api/** → lb  │  JWT GlobalFilter + global CORS
-                      └──────────┬───────────┘
-                                 │  (Eureka service discovery)
-   ┌──────────────┬──────────────┼──────────────┬──────────────┬─────────────┐
-   ▼              ▼              ▼              ▼              ▼             ▼
-┌────────┐  ┌──────────┐  ┌────────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐
-│ auth-  │  │ data-    │  │ analytics- │  │ knime-   │  │ powerbi- │  │ tableau- │
-service │  │ service  │  │ consumer   │  │ service  │  │ service  │  │ service  │
-│ JWT    │  │ CSV+POI  │  │ orchestr.  │  │ adapter  │  │ adapter  │  │ adapter  │
-│ users  │  │ +SFTP    │  │ routes jobs│  │ (mock/   │  │ (mock/   │  │ (mock/   │
-└───┬────┘  └────┬─────┘  └─────┬──────┘  └──────────┘  └──────────┘  └──────────┘
-    │            │              │                                             ▲
-    │            │              │ dispatches PUSH_TO_* ──────────────────────►│ (4 adapters)
-    │            │              │ dispatches GENERATE_REPORT ─► data-service  │
-    │            │              ▼
-    │            │       ┌──────────────┐
-    │            └──────►│  PostgreSQL  │◄── auth_db · data_db · analytics_db
-    │                    └──────────────┘
-    ▼
-┌──────────────┐        ┌──────────────┐
-│ eureka-server│        │  ace-service │  (4th integration adapter)
-│  discovery   │        │  adapter     │
-└──────────────┘        └──────────────┘
+                       ┌─────────────────────────┐
+                       │   frontend (React/Vite)  │
+                       │  dashboard · upload ·    │
+                       │  datasets · analytics ·  │
+                       │  results · reports       │
+                       └───────────┬─────────────┘
+                                   │ REST (CORS-enabled)
+                                   ▼
+                       ┌─────────────────────────┐
+                       │      api-gateway         │  Spring Cloud Gateway (WebFlux)
+                       │  routes /api/** → lb      │  JWT GlobalFilter + global CORS
+                       └───────────┬─────────────┘
+                                   │ (Eureka service discovery)
+   ┌───────────┬───────────┬───────┴────────┬───────────┬───────────┬───────────┐
+   ▼           ▼           ▼                ▼           ▼           ▼           ▼
+┌────────┐ ┌────────┐ ┌──────────────┐ ┌─────────┐ ┌───────────┐ ┌──────────┐ ┌────────┐
+│ auth-  │ │ data-  │ │ analytics-   │ │ knime-  │ │ powerbi-  │ │ tableau- │ │  ace-  │
+│service │ │service │ │ consumer     │ │ service │ │ service   │ │ service  │ │service │
+│ auth_db│ │ data_db│ │ analytics_db │ │ (mock/  │ │ (mock/    │ │ (mock/   │ │(mock/  │
+│        │ │        │ │              │ │  real)  │ │  real)    │ │  real)   │ │ real)  │
+└────────┘ └────────┘ └──────┬───────┘ └─────────┘ └───────────┘ └──────────┘ └────────┘
+                            │ RestTemplate (Eureka lb) + forwarded JWT
+                            └────────────────────────────────────────────►
+   shared-library: DTOs · enums · JWT verifier + KeyLoader · MockAnalyticsOutputGenerator
+   eureka-server: service registry
 ```
 
-All inter-service calls go through Eureka (`lb://{service-name}`); the JWT is
-forwarded so each downstream service re-validates the caller.
+All services register with Eureka and are addressed by service name
+(`http://data-service/...`). The caller's `Authorization` header is forwarded on
+every inter-service call so owner isolation holds end to end.
 
 ---
 
-## 2. Modules
-
-| Module | Port | Role | DB |
-|--------|-----:|------|----|
-| `eureka-server` | 8761 | Service discovery | — |
-| `api-gateway` | 8080 | Single REST entry point; JWT filter + CORS; routes `/api/**` | — |
-| `auth-service` | 9001 | Register/login, JWT issue, user management | `auth_db` |
-| `data-service` | 9002 | CSV upload + processing, JSON config, POI Excel report, SFTP upload | `data_db` |
-| `analytics-consumer` | 9003 | Creates/tracks analytics jobs; routes `GENERATE_REPORT` → data-service, `PUSH_TO_*` → integration services | `analytics_db` |
-| `knime-service` | 9004 | KNIME workflow execution adapter (mock/real) | — |
-| `powerbi-service` | 9005 | Power BI dataset push adapter | — |
-| `tableau-service` | 9006 | Tableau datasource publish adapter | — |
-| `ace-service` | 9007 | ACE calculation-pipeline adapter | — |
-| `shared-library` | — | Shared DTOs, JWT provider, security base, exception handlers | — |
-| `frontend` | — | Single-file HTML dashboard (static) | — |
-
-The four integration services are **stateless adapters** (no DB); the
-analytics-consumer is the single job-tracking store for the `PUSH_TO_*` flow.
-
----
-
-## 3. Request flow (analytics job)
-
-1. Browser dashboard logs in → `POST /api/auth/login` → gateway → auth-service
-   → **JWT** returned to the browser (kept in memory).
-2. User uploads a CSV → `POST /api/data/uploads` (multipart) → gateway →
-   data-service → parse/validate → store rows in `data_db` → returns `jobId`.
-3. User creates an analytics job → `POST /api/analytics/jobs`
-   `{targetDataJobId, type}` → gateway → analytics-consumer → persists job
-   (`QUEUED`) → returns **202** immediately; the async dispatcher then:
-   - `GENERATE_REPORT` → calls data-service `POST /api/data/jobs/{id}/reports`
-     (POI XLSX, optional SFTP upload) → stores `ReportResponse` as JSON.
-   - `PUSH_TO_{KNIME|POWERBI|TABLEAU|ACE}` → calls the matching integration
-     service `POST /api/{platform}/jobs` → stores `IntegrationResult` as JSON.
-4. The dashboard polls `GET /api/analytics/jobs/{id}` (auto-poll while
-   QUEUED/PROCESSING) → renders the typed result.
-
-JWT is relayed on every hop (gateway → service → downstream service), and each
-service re-validates it independently (`@PreAuthorize`-style owner isolation).
-
----
-
-## 4. Data flow
+## 2. Request flow — analytics job
 
 ```
-CSV file ─► data-service ─► data_db (rows) ─► POI Excel ─► (SFTP or local fallback)
-                                       │
-                                       └─ targetDataJobId ─► analytics-consumer
-                                             │
-                                             ├─ GENERATE_REPORT ─► ReportResponse (JSONB on analytics_job)
-                                             └─ PUSH_TO_* ─► IntegrationResult (JSONB on analytics_job)
-                                                              │
-                                                              └─ platform resource (mock/real)
+React                Gateway          analytics-consumer           data-service          platform-service
+  │ POST /api/analytics/jobs ─────────► │                            │                      │
+  │  {targetDataJobId, type, ...}       │ create job (QUEUED, 202)   │                      │
+  │                                     │ async dispatch:            │                      │
+  │                                     │  VALIDATING ──────────────►│                      │
+  │                                     │  UPLOADING  POST /export ─►│ SftpService.upload   │
+  │                                     │  ◄── bytes + X-Export-Location (LOCAL/SFTP) + counts │
+  │                                     │  SUBMITTED                 │                      │
+  │                                     │  RUNNING   POST /executions (multipart file+counts) ─►│
+  │                                     │                                   adapter.execute  │
+  │                                     │                                   MockAnalyticsOutputGenerator
+  │                                     │  ◄── output CSV bytes + X-* headers (mock, summary)   │
+  │                                     │  RETRIEVING_OUTPUT store output                       │
+  │ GET /api/analytics/jobs/{id} ◄──────│ COMPLETED (only if output OR resourceUrl)             │
+  │ GET /api/analytics/jobs/{id}/output/download (owner-scoped) ► output bytes                  │
 ```
 
-`analytics_jobs.result` is a `JSONB` column typed as `JsonNode`, so it holds
-either a `ReportResponse` or an `IntegrationResult` depending on the job type.
+For `GENERATE_REPORT` the consumer calls `POST /api/data/jobs/{id}/reports` +
+`GET .../reports/{reportId}/download`, stores the Excel report bytes, and serves
+it from the same output-download endpoint (no platform call).
 
 ---
 
-## 5. Security model
+## 3. Key endpoints
 
-- **JWT (RS256)** issued by auth-service; verified by every service from the same
-  public key (`shared-library` `JwtTokenProvider`).
-- The gateway enforces JWT first (`GatewayJwtFilter`, a `GlobalFilter`); public
-  paths are `/api/auth/login`, `/api/auth/register`, actuator health/info.
-- Each service also verifies the JWT and applies owner isolation (a user sees
-  only their own data/analytics jobs; admin sees all).
-- **CORS** is permissive on the gateway for the standalone frontend; no
-  `allowCredentials` (Bearer-header auth, no cookies).
-
----
-
-## 6. Tech stack
-
-- **Java 17**, **Spring Boot 3**, **Spring Cloud** (Gateway, Eureka, LoadBalancer).
-- **Spring Security** + **jjwt** (RS256), **Flyway** migrations, **Hibernate 6**.
-- **PostgreSQL 16** (one DB per stateful service), **Apache POI** (XLSX),
-  **JSch** (SFTP, optional).
-- **H2 + Testcontainers-style MockMvc/WebTestClient** for tests.
-- **Docker / docker-compose** for the runtime stack.
-- **Frontend**: vanilla HTML/CSS/JS single file (no build step).
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/auth/login`, `/api/auth/register` | JWT issue |
+| POST | `/api/data/uploads` | CSV/Excel upload + validation + storage |
+| GET | `/api/data/jobs`, `/api/data/jobs/{id}` | Dataset list / detail (owner-scoped) |
+| POST | `/api/data/jobs/{id}/reports`, GET `.../reports`, GET `.../reports/{rid}/download` | Excel report generate / list / download |
+| POST | `/api/data/jobs/{id}/export` | Dataset export CSV (SFTP/local) + counts — analytics input |
+| POST | `/api/analytics/jobs`, GET `/api/analytics/jobs[/{id}]` | Analytics job create / list / get |
+| GET | `/api/analytics/jobs/{id}/output/download` | Owner-scoped output download |
+| POST | `/api/{platform}/jobs` | Legacy push-by-ID (mock/real descriptor) |
+| POST | `/api/{platform}/executions` | File-based execution (multipart) — mock real output / real honest error |
 
 ---
 
-## 7. Build / test
+## 4. Job state machine (analytics)
 
-```bash
-mvn -B test                 # all 10 modules, ~88 tests
-mvn -DskipTests package     # build jars
-docker compose up --build   # run the stack
-./scripts/e2e-test.sh       # end-to-end (curl + jq) against the running stack
+```
+QUEUED → VALIDATING → UPLOADING → SUBMITTED → RUNNING → RETRIEVING_OUTPUT → COMPLETED
+                                                              ↘ any state → FAILED
+GENERATE_REPORT: QUEUED → VALIDATING → RUNNING → RETRIEVING_OUTPUT → COMPLETED
 ```
 
-See `README.md` for full setup and `PHASE1`–`PHASE5_REPORT.md` for per-phase
-detail.
+`AnalyticsJob` persists: `status`, `type`, `targetDataJobId`, `ownerUsername`,
+`result` (JSON — ReportResponse or IntegrationResult carrying the analysis
+summary in `rawResponse`), `outputFilename`, `outputLocation` (LOCAL on the
+consumer), `exportLocation` (LOCAL/SFTP from data-service), `resourceUrl`,
+`mockResult`, `errorMessage`, timestamps. Flyway migrations V1–V4.
+
+---
+
+## 5. Security
+
+- JWT (RS256) signed by auth-service with the RSA private key (never leaves it);
+  verified by the gateway + every service via the shared public key.
+- Owner isolation: cross-user access to jobs / reports / outputs → 404.
+- File validation: extension allow-list (`csv,xlsx`), size limit, safe filenames,
+  path-traversal-safe report/output storage (no symlinks, parent-dir confinement).
+- No hardcoded credentials; `.env.example` carries placeholders only; keys + `.env`
+  are git-ignored. Generate the dev RSA keypair with `scripts/gen-keys.sh`.
+
+---
+
+## 6. Java / Maven target
+
+Source/target is **Java 17** (`<java.version>17</java.version>`), built on **JDK
+21**. The Maven compiler uses `--release 17`. Spring Boot 3.2 / Spring Cloud 2023.
+Run on JDK 17 or 21.

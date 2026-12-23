@@ -28,17 +28,6 @@ app:
     workflow-path: ${KNIME_WORKFLOW_PATH:/Users/daia/DataLoad}
     user: ${KNIME_USER:}
     password: ${KNIME_PASSWORD:}
-    # Shared-storage file names the workflow reads/writes.
-    input-file-name: ${KNIME_INPUT_FILE_NAME:input.xlsx}
-    output-file-name: ${KNIME_OUTPUT_FILE_NAME:output.xlsx}
-    # Outbound REST timeouts (ms).
-    connect-timeout-ms: ${KNIME_CONNECT_TIMEOUT_MS:10000}
-    read-timeout-ms: ${KNIME_READ_TIMEOUT_MS:60000}
-  sftp:
-    # KNIME reads input + writes output on shared storage. LOCAL fallback by default.
-    enabled: ${SFTP_ENABLED:false}
-    local-fallback-dir: ${SFTP_LOCAL_FALLBACK_DIR:/tmp/datatool-knime}
-    host-key-verification: ${SFTP_HOST_KEY_VERIFICATION:no}
 
 management:
   endpoints:

@@ -4,27 +4,34 @@ import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Instant;
 
 /**
- * Public representation of an analytics job. {@code status} is an
- * {@code AnalyticsJobStatus} name. {@code result} is generic JSON (a
- * {@link com.datatool.shared.dto.ReportResponse} for {@code GENERATE_REPORT}, an
- * {@link com.datatool.shared.dto.IntegrationResult} plus output metadata for
- * {@code PUSH_TO_*}). The {@code output*} fields describe the stored output file
- * (if any); they are absent for push platforms that produce no file output.
+ * Public representation of an analytics job. {@code result} is generic JSON
+ * (a {@link JsonNode}) because its shape depends on the job type: a
+ * {@code ReportResponse} for {@code GENERATE_REPORT} jobs, or an
+ * {@code IntegrationResult} for {@code PUSH_TO_*} jobs.
+ *
+ * <p>The {@code outputFilename}/{@code outputLocation}/{@code hasOutput} fields
+ * say whether a downloadable output file was produced and stored on the
+ * consumer; {@code resourceUrl} carries a platform dashboard link when the
+ * platform returned a URL instead of a file; {@code mockResult} is true when
+ * the result was generated in mock mode (no real platform call).
  */
 public record AnalyticsJobResponse(
         String jobId,
         String type,
         String targetDataJobId,
-        String platform,
         String status,
-        String externalExecutionId,
-        String outputLocation,
-        String outputFilename,
-        Long outputSize,
         String ownerUsername,
         JsonNode result,
         String errorMessage,
         Instant createdAt,
         Instant startedAt,
-        Instant completedAt) {
+        Instant completedAt,
+        String outputFilename,
+        String outputLocation,
+        String exportLocation,
+        String exportPath,
+        String exportFilename,
+        String resourceUrl,
+        Boolean mockResult,
+        boolean hasOutput) {
 }

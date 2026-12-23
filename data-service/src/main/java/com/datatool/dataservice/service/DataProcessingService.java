@@ -53,6 +53,7 @@ public class DataProcessingService {
     private final InvalidRecordRepository invalidRecordRepository;
     private final ProcessingConfigurationRepository configurationRepository;
     private final CsvProcessingService csvProcessingService;
+    private final ExcelFileReader excelFileReader;
     private final DataRecordPersistenceService persistenceService;
     private final DataProcessingProperties properties;
     private final ObjectMapper objectMapper;
@@ -62,6 +63,7 @@ public class DataProcessingService {
                                  InvalidRecordRepository invalidRecordRepository,
                                  ProcessingConfigurationRepository configurationRepository,
                                  CsvProcessingService csvProcessingService,
+                                 ExcelFileReader excelFileReader,
                                  DataRecordPersistenceService persistenceService,
                                  DataProcessingProperties properties,
                                  ObjectMapper objectMapper) {
@@ -70,6 +72,7 @@ public class DataProcessingService {
         this.invalidRecordRepository = invalidRecordRepository;
         this.configurationRepository = configurationRepository;
         this.csvProcessingService = csvProcessingService;
+        this.excelFileReader = excelFileReader;
         this.persistenceService = persistenceService;
         this.properties = properties;
         this.objectMapper = objectMapper;
@@ -80,13 +83,13 @@ public class DataProcessingService {
         ProcessingConfigDefinition config = resolveConfig(configId, configJson);
 
         // Process BEFORE creating the job: client errors -> 400 with no job row.
-        byte[] csvBytes;
+        byte[] fileBytes;
         try {
-            csvBytes = file.getBytes();
+            fileBytes = file.getBytes();
         } catch (java.io.IOException e) {
             throw new BadRequestException("Could not read uploaded file: " + e.getMessage());
         }
-        ProcessingResult result = csvProcessingService.process(csvBytes, config);
+        ProcessingResult result = processFile(file.getOriginalFilename(), fileBytes, config);
 
         String jobId = UUID.randomUUID().toString();
         DataProcessingJob job = new DataProcessingJob(jobId, file.getOriginalFilename(),
@@ -139,7 +142,7 @@ public class DataProcessingService {
 
     private void validateFile(MultipartFile file) {
         if (file == null || file.isEmpty()) {
-            throw new BadRequestException("A CSV file is required");
+            throw new BadRequestException("A CSV or Excel file is required");
         }
         long maxBytes = properties.getMaxFileSize().toBytes();
         if (file.getSize() > maxBytes) {
@@ -161,6 +164,22 @@ public class DataProcessingService {
         return properties.getAllowedExtensions().stream()
                 .map(String::toLowerCase)
                 .anyMatch(allowed -> allowed.equals(ext));
+    }
+
+    /**
+     * Dispatch parsing on the file extension: XLSX is read by
+     * {@link ExcelFileReader} and fed through the shared
+     * {@code processRecords} core; everything else (CSV) is parsed by
+     * {@link CsvProcessingService#process}. Both paths share the same
+     * validation and transform logic, so CSV and Excel uploads behave
+     * identically downstream.
+     */
+    private ProcessingResult processFile(String filename, byte[] fileBytes, ProcessingConfigDefinition config) {
+        if (filename != null && filename.toLowerCase().endsWith(".xlsx")) {
+            ExcelFileReader.SheetData sheet = excelFileReader.read(fileBytes);
+            return csvProcessingService.processRecords(sheet.headers(), sheet.rows(), config);
+        }
+        return csvProcessingService.process(fileBytes, config);
     }
 
     private ProcessingConfigDefinition resolveConfig(Long configId, String configJson) {

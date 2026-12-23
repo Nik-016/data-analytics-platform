@@ -1,17 +1,14 @@
 package com.datatool.aceservice.web;
 
-import com.datatool.aceservice.dto.AceResult;
 import com.datatool.aceservice.service.AceAdapter;
 import com.datatool.shared.dto.CreateIntegrationJobRequest;
+import com.datatool.shared.dto.ExecutionResult;
 import com.datatool.shared.dto.IntegrationResult;
 import jakarta.validation.Valid;
-import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -20,21 +17,20 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.Map;
 
 /**
- * ACE integration endpoints.
- * <ul>
- *   <li>{@code POST /api/ace/jobs} — legacy synchronous push-by-id (Phase 4).</li>
- *   <li>{@code POST /api/ace/calculations} — submit the processed Excel to the ACE
- *       calculation pipeline.</li>
- *   <li>{@code GET /api/ace/calculations/{id}/status} — poll the run state.</li>
- *   <li>{@code GET /api/ace/calculations/{id}/output} — the calculation output
- *       (404 until available).</li>
- * </ul>
+ * ACE integration endpoints. {@code POST /api/ace/jobs} is the Phase 4
+ * push-by-ID endpoint. {@code POST /api/ace/executions} is the file-based
+ * execution endpoint used by the Analytics Consumer: it accepts the exported
+ * dataset as a multipart file and returns a REAL analysis output (mock mode,
+ * flagged) or an honest error (real mode unconfigured).
  */
 @RestController
 @RequestMapping("/api/ace")
 public class AceIntegrationController {
+
+    private static final MediaType CSV = MediaType.parseMediaType("text/csv");
 
     private final AceAdapter adapter;
 
@@ -48,30 +44,32 @@ public class AceIntegrationController {
         return adapter.push(request.targetDataJobId(), authentication.getName());
     }
 
-    @PostMapping(value = "/calculations", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public AceResult submit(@RequestParam("file") MultipartFile file,
-                            @RequestParam("targetDataJobId") String targetDataJobId,
-                            Authentication authentication) throws IOException {
-        return adapter.submitCalculation(file.getBytes(), file.getOriginalFilename(),
-                targetDataJobId, authentication.getName());
-    }
+    @PostMapping(value = "/executions", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<byte[]> execute(
+            @RequestParam("file") MultipartFile file,
+            @RequestParam("targetDataJobId") String targetDataJobId,
+            @RequestParam(value = "totalRecords", required = false, defaultValue = "-1") int totalRecords,
+            @RequestParam(value = "validRecords", required = false, defaultValue = "-1") int validRecords,
+            @RequestParam(value = "invalidRecords", required = false, defaultValue = "-1") int invalidRecords,
+            Authentication authentication) throws IOException {
 
-    @GetMapping("/calculations/{id}/status")
-    public AceResult status(@PathVariable("id") String executionId) {
-        return adapter.poll(executionId);
-    }
+        ExecutionResult result = adapter.execute(
+                file.getBytes(), file.getOriginalFilename(),
+                targetDataJobId, authentication.getName(),
+                totalRecords, validRecords, invalidRecords);
 
-    @GetMapping("/calculations/{id}/output")
-    public ResponseEntity<byte[]> output(@PathVariable("id") String executionId) {
-        byte[] data = adapter.retrieveCalculationOutput(executionId);
-        if (data == null) {
-            return ResponseEntity.notFound().build();
-        }
         HttpHeaders headers = new HttpHeaders();
-        headers.setContentDisposition(ContentDisposition.attachment()
-                .filename("ace-calculation-output", java.nio.charset.StandardCharsets.UTF_8).build());
-        headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
-        headers.setContentLength(data.length);
-        return ResponseEntity.ok().headers(headers).body(data);
+        headers.setContentType(CSV);
+        headers.set("X-Platform", "ace");
+        headers.set("X-Resource-Id", result.resourceId());
+        headers.set("X-Mock", String.valueOf(result.mock()));
+        headers.set("X-Output-Filename", result.outputFilename());
+        if (result.resourceUrl() != null) {
+            headers.set("X-Resource-Url", result.resourceUrl());
+        }
+        headers.set("X-Summary", result.summary());
+        headers.setContentLength(result.output().length);
+
+        return ResponseEntity.ok().headers(headers).body(result.output());
     }
 }

@@ -14,9 +14,6 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -98,16 +95,6 @@ public class CsvProcessingService {
                             "Invalid regex for '" + rule.column() + "': " + e.getMessage());
                 }
             }
-            if (rule.type() == ValidationType.DATE) {
-                String fmt = (rule.pattern() == null || rule.pattern().isBlank())
-                        ? "yyyy-MM-dd" : rule.pattern();
-                try {
-                    DateTimeFormatter.ofPattern(fmt);
-                } catch (Exception e) {
-                    throw new BadRequestException(
-                            "Invalid date format for '" + rule.column() + "': " + e.getMessage());
-                }
-            }
         }
     }
 
@@ -134,15 +121,31 @@ public class CsvProcessingService {
         CSVRecord headerRecord = records.get(0);
         List<String> headers = new ArrayList<>();
         for (int i = 0; i < headerRecord.size(); i++) {
-            String h = headerRecord.get(i);
-            // Strip a leading UTF-8 BOM (U+FEFF) that some editors prepend; without
-            // this the first required column never matches and the upload is rejected.
-            if (i == 0 && h != null && !h.isEmpty() && h.charAt(0) == '\uFEFF') {
-                h = h.substring(1);
-            }
-            headers.add(h);
+            headers.add(headerRecord.get(i));
         }
 
+        List<Map<String, String>> rawRows = new ArrayList<>();
+        for (int r = 1; r < records.size(); r++) {
+            CSVRecord rec = records.get(r);
+            // Skip truly empty lines (Commons CSV may emit 1-column empty records).
+            if (rec.size() == 1 && rec.get(0).isBlank()) {
+                continue;
+            }
+            rawRows.add(toRawMap(rec, headers));
+        }
+        return processRecords(headers, rawRows, config);
+    }
+
+    /**
+     * Validate and transform already-parsed rows against a configuration. This
+     * is the file-format-agnostic core reused by the CSV parser and the Excel
+     * reader ({@link ExcelFileReader}), so CSV and XLSX uploads share identical
+     * validation and transform behaviour. Throws {@link BadRequestException}
+     * for missing required columns.
+     */
+    public ProcessingResult processRecords(List<String> headers,
+                                           List<Map<String, String>> rawRows,
+                                           ProcessingConfigDefinition config) {
         List<String> missing = new ArrayList<>();
         for (String required : config.requiredColumns()) {
             if (!headers.contains(required)) {
@@ -150,20 +153,14 @@ public class CsvProcessingService {
             }
         }
         if (!missing.isEmpty()) {
-            throw new BadRequestException("Missing required CSV columns: " + missing);
+            throw new BadRequestException("Missing required columns: " + missing);
         }
 
         List<ProcessedRow> valid = new ArrayList<>();
         List<InvalidRow> invalid = new ArrayList<>();
         int rowNumber = 0;
-        for (int r = 1; r < records.size(); r++) {
-            CSVRecord rec = records.get(r);
+        for (Map<String, String> raw : rawRows) {
             rowNumber++;
-            // Skip truly empty lines (Commons CSV may emit 1-column empty records).
-            if (rec.size() == 1 && rec.get(0).isBlank()) {
-                continue;
-            }
-            Map<String, String> raw = toRawMap(rec, headers);
             Map<String, String> output = transform(raw, config);
             List<String> errors = validateRow(output, config.validations());
             if (errors.isEmpty()) {
@@ -262,13 +259,6 @@ public class CsvProcessingService {
                         errors.add(col + " does not match the required pattern");
                     }
                 }
-                case DATE -> {
-                    String fmt = (rule.pattern() == null || rule.pattern().isBlank())
-                            ? "yyyy-MM-dd" : rule.pattern();
-                    if (!isDate(value, fmt)) {
-                        errors.add(col + " must be a date matching " + fmt);
-                    }
-                }
             }
         }
         return errors;
@@ -293,18 +283,6 @@ public class CsvProcessingService {
             Integer.parseInt(value.trim());
             return true;
         } catch (NumberFormatException e) {
-            return false;
-        }
-    }
-
-    private boolean isDate(String value, String pattern) {
-        if (value == null || value.isBlank()) {
-            return false;
-        }
-        try {
-            LocalDate.parse(value.trim(), DateTimeFormatter.ofPattern(pattern));
-            return true;
-        } catch (DateTimeParseException e) {
             return false;
         }
     }
