@@ -1,29 +1,48 @@
+
 sequenceDiagram
     actor U as User
-    participant FE as Frontend
-    participant GW as Gateway
-    participant AC as AnalyticsConsumer
-    participant DS as DataService
-    participant PA as PlatformAdapter
-    participant ST as Storage
-    U->>FE: Create analytics job
+    participant FE as React Frontend
+    participant GW as API Gateway
+    participant AC as Analytics Consumer
+    participant DS as Data Service
+    participant DB as PostgreSQL
+    participant SFTP as SFTP / Local Export
+    participant PA as Platform Adapter
+    participant ST as Output Storage
+
+    U->>FE: Select dataset and platform
     FE->>GW: POST /api/analytics/jobs (JWT)
-    GW->>GW: validate JWT
-    GW->>AC: forward
-    AC-->>FE: 202 QUEUED (jobId)
-    FE-->>U: show jobId
-    AC->>DS: generateReport + downloadReport (JWT forwarded)
-    DS-->>AC: report bytes
-    AC->>PA: push dataset (mock or real)
-    PA-->>AC: IntegrationResult
-    AC->>ST: store output file
-    AC->>AC: mark job COMPLETED
-    U->>FE: poll status
-    FE->>GW: GET /api/analytics/jobs/{id}
-    GW->>AC: forward
-    AC-->>FE: COMPLETED + result
-    U->>FE: download output
-    FE->>GW: GET .../output/download
-    GW->>AC: forward
-    AC->>ST: read output
-    AC-->>U: report bytes (owner-scoped)
+    GW->>AC: Create analytics job
+    AC-->>FE: 202 Accepted (QUEUED, jobId)
+    FE-->>U: Display job status
+
+    AC->>DS: POST /api/data/jobs/{id}/export (JWT forwarded)
+    DS->>DB: Read valid records
+    DB-->>DS: Valid dataset records
+    DS->>DS: Generate analytics input CSV
+    DS->>SFTP: Upload CSV
+    Note over DS,SFTP: SFTP when enabled; otherwise local fallback
+    SFTP-->>DS: Export location and path
+    DS-->>AC: HTTP response with CSV bytes and export metadata
+
+    AC->>PA: POST /api/{platform}/executions (multipart CSV)
+    PA->>PA: Run mock analytics by default
+    PA-->>AC: JSON summary and CSV output
+    Note over PA,AC: No live external platform execution by default
+
+    AC->>ST: Store returned output
+    AC->>AC: Update job status
+
+    U->>FE: View job status
+    FE->>GW: GET /api/analytics/jobs/{id} (JWT)
+    GW->>AC: Retrieve owner-scoped job
+    AC-->>FE: Status and result summary
+    FE-->>U: Display analytics results
+
+    U->>FE: Download output
+    FE->>GW: GET /api/analytics/jobs/{id}/output/download
+    GW->>AC: Forward authenticated request
+    AC->>ST: Read stored output
+    ST-->>AC: Output file bytes
+    AC-->>FE: Download response
+    FE-->>U: Download generated output

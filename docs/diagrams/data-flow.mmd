@@ -1,13 +1,34 @@
-flowchart LR
-    U["User"] -->|1 login| AUTH["Auth Service"]
-    AUTH -->|2 JWT| U
-    U -->|3 upload CSV| DATA["Data Service"]
-    DATA -->|4 process + validate| DB[("data_db")]
-    DATA -->|5 generate XLSX| POI["Apache POI"]
-    POI -->|6 report bytes| ST["Storage<br/>SFTP / local fallback"]
-    U -->|7 create analytics job| AC["Analytics Consumer"]
-    AC -->|8 generateReport + download| DATA
-    AC -->|9 push dataset| PLAT["KNIME / PowerBI<br/>Tableau / ACE"]
-    AC -->|10 store output| ST
-    U -->|11 poll status + download| FE["React Reports page"]
-    FE -->|12 render report| U
+flowchart TD
+    U[User] --> FE[React Frontend]
+    FE -->|Upload CSV or Excel with JWT| GW[API Gateway]
+    GW --> AUTH[Auth Service]
+    GW --> DS[Data Service]
+
+    DS --> VAL[Parse and validate dataset]
+    VAL --> DB[(PostgreSQL)]
+    VAL -->|Validation results| FE
+
+    DB -->|Valid records| REPORT[Excel Report Generation]
+    REPORT --> FE
+
+    DB -->|Valid records for analytics| EXPORT[Generate Analytics Input CSV]
+    EXPORT --> SFTP{SFTP enabled?}
+    SFTP -->|Yes| REMOTE[SFTP Handoff]
+    SFTP -->|No| LOCAL[Local Export Fallback]
+
+        REMOTE --> RETURN[Data Service Export Response]
+    LOCAL --> RETURN
+    RETURN -->|CSV bytes and export metadata over HTTP| AC[Analytics Consumer]
+
+    AC -->|CSV bytes as multipart file| ADAPTER[Selected Platform Adapter]
+    ADAPTER --> MOCK[Mock Analytics Execution by Default]
+    MOCK --> OUTPUT[JSON Summary and CSV Output]
+    OUTPUT --> STORAGE[Analytics Output Storage]
+    STORAGE --> AC
+
+    AC -->|Job status and result| GW
+    GW --> FE
+    FE -->|View results and download output| U
+
+    NOTE[Live external platform execution is not configured by default]
+    NOTE -.-> MOCK
