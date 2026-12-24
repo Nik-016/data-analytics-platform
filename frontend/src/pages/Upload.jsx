@@ -106,7 +106,7 @@ export default function Upload() {
           <button className="btn ghost sm" onClick={() => setAdvanced(!advanced)}>
             {advanced ? '− Simple mode' : '+ Advanced: custom config'}
           </button>
-          <button className="btn" disabled={loading || !file}>
+          <button className="btn" type="button" onClick={submit} disabled={loading || !file}>
             {loading ? 'Processing…' : 'Upload & Process'}
           </button>
         </div>
